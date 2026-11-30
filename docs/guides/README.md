@@ -15,6 +15,32 @@ Guides for the people who use Guarded BMAD in the pilot (GUARD-3, T0). Start wit
 
 Deck: [Guarded BMAD pilot briefing](https://claude.ai/artifact/GZAHhyHojnMoc6Hn2hktkD) (10 slides, a Claude artifact; private until Shameer shares it; exports to .pptx or PDF). Built from these docs: if they change, update the deck.
 
+## Names you will see
+
+The guides use a person's name for each agent. The skill id is what you type or what Claude Code shows. The first
+time a guide names an agent, it writes both: "Warden (`agent-approval-grant`)".
+
+| Name | Skill id | Who made it | What it does | When it runs |
+|---|---|---|---|---|
+| Mary | `bmad-agent-analyst` | BMAD (stock) | Business analyst: writes the brief | Step 1, you start it |
+| John | `bmad-agent-pm` | BMAD (stock) | Product manager: writes the PRD | Step 8, you start it |
+| Winston | `bmad-agent-architect` (`bmad-architecture`) | BMAD (stock) | Architect: writes the architecture | After the PRD, you start it |
+| Voss | `experion-brief-review` | Guarded BMAD | Reviews the brief, writes `review-report.md` | On its own, after the brief |
+| Fenn | `experion-frd` | Guarded BMAD | Writes one FRD per PRD feature | You start it, once per feature |
+| Iris | `experion-frd-review` | Guarded BMAD | Reviews each FRD, writes `frd-review.md` | On its own, after each FRD |
+| Sloane | `experion-story-slicer` | Guarded BMAD | Writes thin stories from the approved FRDs | You start it |
+| Warden | `agent-approval-grant` | Guarded BMAD | Asks you two questions, then records the approval | End of each document workflow and of the plan |
+| Sentry | `agent-approval-gate-check` | Guarded BMAD | Checks that the document before is approved and unchanged | Start of the next workflow |
+| Gatekeeper | `ready-for-dev-gate` | Guarded BMAD | Counts open questions and assumptions in a story and its FRD | Before a build, and on each code write |
+| Turnstile | `tool-guard` | Guarded BMAD | The Claude Code hooks: commands, paths, documents, write gate, content scan, review record | Every tool call (L1) |
+| Marshal | `prompt-guard` | Guarded BMAD | Checks each prompt for secrets, patient identifiers and injection | Every prompt (L1) |
+| Audit | `confidence-scorer` | Guarded BMAD | Scores each changed code file (documents score their own confidence in their front matter) | After a build |
+| Ledger | `agent-project-logger` | Guarded BMAD | Writes guard events to the local queue (no content); sends them when a collector is set | Every guard decision |
+
+Other words: **L1** is the Claude Code hooks, **L2** the git hooks (`pre-commit`, `pre-push`), **L3** the CI check
+(planned). **FRD** is the functional requirements document of one feature (`F-001`); **FR** is one requirement in it
+(`FR-F001-02`). A **thin story** points to FR ids and holds no requirement text.
+
 ## Where the rules are
 
 - Tool-call rules (`CMD_`, `PATH_`, `DOC_`, `GATE_`, `CONTENT_`, `REVIEW_`, `PS_`): [guard-rules.md](../../module/skills/tool-guard/references/guard-rules.md).
