@@ -173,6 +173,42 @@ What is not checked (D6, `docs/plans/phase-3-review-followups.md`):
   it. Fenn uses it instead of the built-in one and says so. Keep Section 12 a `- Q-<n>:` list: the gate
   counts only that format.
 
+## Architecture (architect)
+
+The architect writes the architecture after the PRD is approved and approves it with Warden. Then the architect
+writes and approves the tech-stack list. Technical stories and every new dependency depend on both.
+
+1. **Start.** Ask Winston (`bmad-agent-architect`), or run `bmad-architecture`. Sentry checks the PRD first: if the
+   PRD is not approved and unchanged, it stops here.
+2. **Write.** The workflow writes the architecture spine with `approval_status: draft` and a confidence score. At
+   Finalize it writes `review-report.md` next to the spine (with `architecture_version`), sets the spine to `review`,
+   and calls Warden (`doc_type` architecture).
+3. **Check before you answer Warden.** Read the spine itself, not only the report. A "no" on any line means: answer
+   Warden "no", fix it in chat, and let the workflow run the review again.
+
+   | Check | Yes / no |
+   |---|---|
+   | Every PRD feature (`F-001`…) has a home: a component, a service or a module. | |
+   | Every PRD NFR (`NFR-001`…) has an answer, for the features it applies to. | |
+   | Each technology is named, with the reason. Each new package will be on the tech-stack list. | |
+   | Data: where it is stored, what is personal or patient data, encryption in transit and at rest, who can read it. | |
+   | Access: how users sign in, and how each call checks that this user may use this resource. | |
+   | Each outside system: what is sent, and what happens when it is down. | |
+   | Setup work (project starter, tooling, CI) is listed. Sloane turns it into technical stories. | |
+   | The review report's findings are fixed, or the reason to keep them is written down. | |
+   | The confidence score and its reason make sense to you. | |
+
+4. **Approve.** The architect answers Warden's two questions. Warden records the hash; a later edit makes the
+   architecture `stale`.
+5. **Tech-stack list (optional, recommended).** Write `_bmad/custom/project/guard/tech-stack.toml` yourself (the agent
+   cannot: `DOC_GUARD_CONFIG`). It starts with a small `---` block with `status: draft`; under `[allowed]` it lists
+   package names for `npm` and `python`. Commit it, then approve it with Warden (`doc_type` tech-stack). The steps and
+   an example are in the [trial-run guide](trial-run.md), A4. From then on `pre-commit` blocks a new dependency that
+   is not on the list (`COMMIT_TECH_STACK_NOT_ALLOWED`), or any new dependency while the list is not approved
+   (`COMMIT_TECH_STACK_UNAPPROVED`).
+6. **Change later.** Ask Warden to reopen the architecture (or the list), change it, approve it again. Until then
+   technical stories are blocked (`GATE_READY_ARCH_UNAPPROVED`) and new dependencies are blocked at commit.
+
 ## Thin stories (step 18)
 
 The FRD is where the requirements are written, once. A story is only a pointer to it. Ask for Sloane
