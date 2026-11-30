@@ -1,7 +1,7 @@
 # Plan: follow-ups from Manesh G's independent review
 
-> **Grilled by Shameer on 2026-11-30. Draft: Shameer reviews it before any work starts.**
-> Decisions Q1–Q10 are in "Decisions" below. Nothing changes until the plan is approved.
+> **Grilled by Shameer on 2026-11-30. Approved by Shameer the same day; P0, P1 and the quick fixes are built on**
+> `feature/GUARD-3-review-followups` (see "6. Status"). Decisions Q1–Q10 are in "Decisions" below.
 
 | | |
 |---|---|
@@ -127,3 +127,35 @@ Effort: XS under 1 hour, S under 1 day, M 2–3 days. Value: H high, M medium, L
 - **Item 3 touches the core approval control.** A bug can block every approval, or allow one without a person. Test both directions; keep the old behaviour behind no flag; review it in a fresh session.
 - **Item 2 may show a subagent has its own `session_id`.** Then a subagent of the build session could pass as an independent reviewer, unless the `REVIEW_IN_SUBAGENT` rule sees `agent_id`. If so, fix it before the pilot grows.
 - **Dates depend on IT and a BA** (items 14, 15, 17). If they slip, Gate 3 slips; P0 and P1 do not depend on them.
+
+## 6. Status (2026-11-30)
+
+Branch `feature/GUARD-3-review-followups`, not pushed. Checks on the last commit: unit tests, `ruff check`,
+`ruff format --check`, `scripts/red_team.py` (103 of 103) and `scripts/install_test.py` (205 of 205) pass.
+
+| # | Item | State | Commit |
+|---|---|---|---|
+| 1 | Status refresh | Done | `af5199d` |
+| 2 | Live checks | Done for checks 1, 2, 7, 8 and the `onFailure` crash, and the Warden flow end to end (`docs/hooks.md`, "Live checks of 2026-11-30"). Open: check 3 (this machine's own hook refuses commands that name environment files), check 4 (needs a managed file), the interactive view of check 5, `/clear` | `3e7ec11` |
+| 3 | Warden confirmations | Done, then hardened after an independent security review (2 critical, 3 high findings, all fixed with tests and red-team cases) and after a live false block | `6519baf`, `2d58fd8` |
+| 4 | Change-control rule | Done; plus D6b, the FRD record check in the gate | `72a9015`, `4ec9d57` |
+| 5–12 | Glossary, RACI, success criteria, release hand-off, architect walkthrough, Copilot/Cursor risk, customer acknowledgement, dates | Done | `338976d` … `ef3b4b4` |
+| — | Ledger test read the real key file on a developer machine | Fixed (quick fix) | `5e22f5f` |
+| 13 | T8 | Partly: the Phase 3 red-team and install reports are committed; the pilot pack, the deck and the Phase 4 draft are open | `f34f577` |
+| 14–19 | T5 and T9 real machines, T7c, hosting, T6, ADR acceptance | Open (need IT, a BA, the team) | — |
+
+Changes for pilot projects: run `setup_guard.py` again (the `PreToolUse` matcher now also covers CronCreate,
+ScheduleWakeup, RemoteTrigger and SendMessage; `--check` says `NOT up to date` until then). Warden now asks the
+person to type `approve <code>` and `read <code>`.
+
+Decisions taken while building (Shameer to confirm in the PR):
+
+- D5: the customer acknowledgement is a file next to the brief, not a field in it (a change to an approved brief
+  makes it stale).
+- RACI: the architect approves the architecture and the tech-stack list.
+- D7: the code is random (not a hash prefix); the request lives 60 minutes, the grant must follow the second
+  answer within 10 minutes, and the script checks a hook ticket for the exact bytes (2 minutes).
+- New rules beyond D7: `APPROVAL_CALL_SHAPE`, `APPROVAL_ENV_CLEARED`, `APPROVAL_NESTED_SESSION`,
+  `APPROVAL_SCHEDULED_ANSWER`, `APPROVAL_NO_TICKET`.
+- D6b: the gate checks an FRD's Warden record when there is one.
+
