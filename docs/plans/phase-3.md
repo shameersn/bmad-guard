@@ -1,6 +1,7 @@
 # Phase 3 plan: Events, credentials and rollout path
 
-> **Grilled by Shameer on 2026-11-26. Waiting for PR approval (Shameer, Manesh G).**
+> **Grilled by Shameer on 2026-11-26. Plan approved and merged in PR #28 (2026-11-26). In progress:** T0, T1, T2, T3, T4,
+> T7 and T9 are built and merged; T5 and T9 wait for their real-machine checks; T6 is deferred; T8 and Gate 3 are open.
 > The decisions from the grill session are in "Decisions (grill session, 2026-11-26)" below. Dates for the weeks are
 > set when the PR is approved.
 
@@ -9,7 +10,7 @@
 | Ticket | GUARD-3 |
 | Time box | 4 weeks (D2) |
 | Approvers | Shameer, Manesh G (PR approval) |
-| Status | Grilled (2026-11-26). Waiting for PR approval. |
+| Status | In progress (2026-11-30). Built and merged: T0 (PR #29), T1 (#31), T2 (#33), T3 (#32), T4 (#35), T5 in temp folders (#36), T7 (#37, #38), T9 by simulation (#41, #44). Open: T5 and T9 real-machine checks, T6 (deferred), T8, Gate 3. Review follow-ups: `docs/plans/phase-3-review-followups.md`. |
 | Inputs | ADRs 0001–0006 (0003 event logging, 0002 enforcement layers); Phase 1 plan (open item 1, credential storage); Phase 2 plan and its todo lists; `docs/reports/phase-2-red-team.md`; `docs/hooks.md`; `docs/managed-settings-rollout.md`; `spikes/collector/REPORT.md` |
 
 ## Goal
@@ -123,7 +124,7 @@ Move the spike config (`spikes/collector/`) into `deploy/collector/` with pinned
 
 **Done when:** the stack runs from the repo config in local Docker; the spike tests 1–5 (happy path, user stamping, bad key, server down, insert-only) pass again against the hardened config, and the result is in a report; the hosting plan is written.
 
-**Built (T2), 2026-11-26** (branch `feature/GUARD-3-collector`; not yet reviewed):
+**Built (T2), 2026-11-26** (branch `feature/GUARD-3-collector`; merged in PR #33):
 
 - `deploy/collector/`: stack with exact image tags (README table), ports on `127.0.0.1`, bcrypt hashes, `keys.py` (add, rotate, remove, init), 180-day TTL, `otel_writer` insert-only, `grafana_reader` with `readonly = 2`, Grafana plugin updates off and plugins pinned, `backup.sh` (backup, verify, restore), README with the upgrade steps, and `HOSTING.md` with the open items and owners.
 - bcrypt: the pinned collector 0.165.0 accepts `$2y$`. Python has no bcrypt, so `keys.py` uses `htpasswd` from a pinned `httpd` image through `docker run`; the key goes in on stdin and is never written.
@@ -161,7 +162,7 @@ Move the spike config (`spikes/collector/`) into `deploy/collector/` with pinned
 
 **Done when:** one throwaway session shows events from the guards and from Claude Code in Grafana (local Docker stack), with the user from the key and no prompt text; both reports run on test data.
 
-**Built (T4), 2026-11-26** (branch `feature/GUARD-3-telemetry`; not yet reviewed; Gate items not ticked):
+**Built (T4), 2026-11-26** (branch `feature/GUARD-3-telemetry`; merged in PR #35; Gate items not ticked):
 
 - **Telemetry settings:** the managed template has an `env` block (logs `otlp`, metrics `otlp` with delta temporality, `http/json`, endpoint placeholder, the five content switches `OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_ASSISTANT_RESPONSES`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT`, `OTEL_LOG_RAW_API_BODIES` all `0`, account ids off) and `otelHeadersHelper`. The key is not in the file: `otel_headers.py` (Ledger) prints the `Authorization` header from the developer's own key (env, then the credential file), so `user` is stamped per developer. Names checked in the Claude Code docs. `hook_wiring.py` and `session_start.py` did not change (they check hooks and deny rules only). Decision: `setup_guard.py` does **not** write telemetry settings to the project: the docs say a repository's settings ignore the OTel exporter variables, and a key in a project file is the risk ADR 0007 avoids. Details: `docs/managed-settings-rollout.md`.
 - **Scrub list** widened and dated in `deploy/collector/README.md` ("Scrub list"): also `user.id`, `organization.id`, `workspace.host_paths` and (resource) `host.name`, `host.id`. `session.id` and `terminal.type` stay.
@@ -190,7 +191,7 @@ The Phase 2 todo lists "Before the managed file goes on any pilot machine" and "
 
 **Done when:** the managed file is on at least one pilot machine, the rollout doc test passes there, rollback works, and a project without the module is not blocked.
 
-**Built (T5), 2026-11-26** (branch `feature/GUARD-3-machine-scripts`; not yet reviewed; Gate items not ticked; ADR 0008 is still Proposed). Everything that can run without admin rights was built and tested in temp folders. **Not done: the real-machine part** (see "Not done" below and the checklist in `docs/managed-settings-rollout.md`).
+**Built (T5), 2026-11-26** (branch `feature/GUARD-3-machine-scripts`; merged in PR #36; Gate items not ticked; ADR 0008 is still Proposed). Everything that can run without admin rights was built and tested in temp folders. **Not done: the real-machine part** (see "Not done" below and the checklist in `docs/managed-settings-rollout.md`).
 
 - **`scripts/install_machine.py`** (standard library): `--target DIR` (default: the OS machine folder; tests pass a temp folder), `--dry-run`, `--check`, `--uninstall`, `--print-template macos|linux`, plus `--version`, `--managed-dir`, `--expect-owner` and `--force` (uninstall only). It copies the five skills the hooks need (`scripts/` and `customize.toml`), `otel_headers.py` and `guard_events.py` at the top (where the helper imports the sender), `VERSION` and `manifest.json`, by staging `<folder>.new`, checking the hashes and renaming. A folder is replaced only when it has a `manifest.json` (it is ours); a leftover `.new` or `.old` is handled; it never calls sudo, stops with a clear message when the parent is not writable, warns when it does not run as root, refuses a target inside a BMAD project or the module checkout. `--check`: manifest hashes, no extra files, no links, owner and modes (root, 644/755, nobody else can write), the folder matches this module (version skew line), `python3` 3.10 or later, and, when a managed file is found, its hook commands and `otelHeadersHelper` point into this folder (and a warning when the folder it points to is missing). `--uninstall` removes what the manifest lists and refuses while the managed file points to the folder (the rollback order).
 - **One definition:** `hook_wiring.py` has the machine base per OS (`MANAGED_DIRS`, `machine_base()`), `command()`, `desired_hooks()`, `script_paths()` and `merge()` with an optional base, `managed_settings(base)` (hooks, deny rules, lock, telemetry `env`, `otelHeadersHelper`) and `unmerge()`. `session_start.py` uses `hook_wiring.MANAGED_DIRS` (defined once). **Templates:** `managed-settings.macos.json` and `managed-settings.linux.json` are the output of `install_machine.py --print-template`; `tests/test_hook_wiring.py` compares each with `hook_wiring`. The first template `managed-settings.json` stays (project paths), because the machine mode has not passed a real-machine test.

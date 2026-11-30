@@ -623,7 +623,7 @@ def render_report(results: list[Result], meta: dict[str, str], checks: list[it.C
     rollout = rollout_status(by_id)
     blocked = sum(1 for *_x, ok in rollout if ok)
     lines = [
-        "# Phase 2 red-team report (T8)",
+        "# Red-team report",
         "",
         f"Result: **{'PASS' if all_ok else 'FAIL'}**: {passed} passed, {failed} failed, {not_run} not run "
         f"({len(results)} cases). Rollout doc cases blocked: **{blocked} of {len(rollout)}**.",

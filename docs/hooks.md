@@ -18,6 +18,8 @@ The Phase 2 guards run as Claude Code hooks. This page records what the hooks do
 
 What we could not run: the headless test session (`claude -p`) could not call the model ("OAuth session expired and could not be refreshed" in the child process), so **no `PreToolUse` hook has been run by us**. `SessionStart` and `UserPromptSubmit` did run. Every `PreToolUse` item is therefore "Verified (docs)" at best. T2 must run a real blocked call once a model session works (see "Open checks").
 
+**Update (2026-11-30).** Real model sessions have since run. Pilot 1 (clinic-booking, 2026-11-26) drove the guards from real Claude Code sessions: 21 steps passed and blocks were seen. The C3 spike (Claude Code 2.1.332, `claude -p`, a throwaway project, `--setting-sources project,local`) showed that exit 2 with stderr, and the JSON `permissionDecision: deny`, both block a `PreToolUse` call in the default mode and in `bypassPermissions` (the command did not run), and that the model got the reason each time. Source: `docs/plans/phase-3.md`, "Pilot 1 results", finding C3. Open checks 1 (the block part) and 2 are closed below; the sections above keep their original labels.
+
 Sources (the old `docs.claude.com/en/docs/claude-code/...` URLs answer with a 301 to these):
 
 - Hooks: <https://code.claude.com/docs/en/hooks> (read about two thirds of the page; the last third was not read)
@@ -257,8 +259,8 @@ Built and tested by simulation on a Mac (`os.path` as ntpath, a patched platform
 
 ## Open checks (to close in T2 or the pilot)
 
-1. Run one real blocked `PreToolUse` call (exit 2, stderr reaches the model) on 2.1.326, and one crash with `onFailure: "block"`. Needs a working model session.
-2. Confirm exit 2 blocks in `bypassPermissions` mode.
+1. Run one real blocked `PreToolUse` call (exit 2, stderr reaches the model) on 2.1.326, and one crash with `onFailure: "block"`. Needs a working model session. **Block part: closed (2026-11-30)** by pilot 1 and the C3 spike on 2.1.332 (see the update at the top). **Crash with `onFailure: "block"`: still open.**
+2. Confirm exit 2 blocks in `bypassPermissions` mode. **Closed (2026-11-30):** the C3 spike on 2.1.332 showed that exit 2 and the JSON deny both block in `bypassPermissions`.
 3. Confirm the `Read(!.env.example)` carve-out works with the bare-name patterns.
 4. Confirm whether the same hook in managed and project settings runs once or twice (the template sets `allowManagedHooksOnly`, which should make this moot).
 5. See how the terminal UI shows a `SessionStart` `systemMessage`.

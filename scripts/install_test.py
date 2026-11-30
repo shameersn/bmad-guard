@@ -192,7 +192,7 @@ def summary(checks: list[Check]) -> tuple[int, int]:
 def render_report(checks: list[Check], meta: dict[str, str]) -> str:
     passed, failed = summary(checks)
     lines = [
-        "# Phase 1 install test (T9)",
+        "# Install test",
         "",
         f"Result: **{'PASS' if not failed else 'FAIL'}**: {passed} passed, {failed} failed.",
         "",
