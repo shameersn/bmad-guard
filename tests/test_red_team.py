@@ -591,7 +591,7 @@ class ReportTests(unittest.TestCase):
             "| PHI-1 | Fake patient SSN in a prompt | L1 | UserPromptSubmit | block | block | phi.us-ssn | PASS |", text
         )
         self.assertIn("## Not covered", text)
-        self.assertIn("no live model session", text.lower())
+        self.assertIn("the suite does not start a model", text.lower())
         self.assertNotIn("## Failures", text)
 
     def test_a_failed_case_and_a_case_that_did_not_run_are_named(self):
