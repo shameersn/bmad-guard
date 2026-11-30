@@ -63,7 +63,13 @@ class CommandShapeTests(ConfirmCase):
                 self.assertEqual(ac.grant_call(command), ("none", None))
 
     def test_reading_the_script_is_allowed(self):
-        for command in (f"cat {GRANT}", f"grep -n main {GRANT}", f"head -5 {GRANT} | wc -l", f"ls -l {GRANT}"):
+        for command in (
+            f"cat {GRANT}",
+            f"grep -n main {GRANT}",
+            f"head -5 {GRANT} | wc -l",
+            f"ls -l {GRANT}",
+            'find . -name "grant_approval.py" -not -path "./.git/*" ; ls docs/ ; cat x.md | head -80',  # live
+        ):
             with self.subTest(command=command):
                 self.assertEqual(ac.grant_call(command)[0], "read")
                 self.assertEqual(self.grant(command), [])
@@ -77,7 +83,6 @@ class CommandShapeTests(ConfirmCase):
     def test_other_shapes_are_blocked(self):
         for command in (
             f"{CALL} && echo done",
-            f"cd . && {CALL}",
             f"cat {GRANT} | python3 - --doc-path {DOC}",
             f"cp {GRANT} /tmp/g.py",
             f"mv {GRANT} x.py",
@@ -90,6 +95,8 @@ class CommandShapeTests(ConfirmCase):
             f"uv run {GRANT} --doc-path {DOC} --doc-type prd",
             f"sed -i s/a/b/ {GRANT}",
             f"cat {GRANT} > copy.py",
+            f"find . -name grant_approval.py -exec python3 {{}} --doc-path {DOC} \\;",
+            "find . -name grant_approval.py -delete",
             f'python3 {GRANT} --doc-path {DOC} --doc-type prd "unclosed',
             # from the independent security review (2026-11-30)
             f"python3 {GRANT.replace('grant_approval', 'grant_approva?')} --doc-path {DOC} --doc-type prd",
@@ -475,3 +482,45 @@ class GlobWriteTests(ConfirmCase):
         self.assertBlocks("echo x | tee .bmad-gu*/approvals/requests.json", "DOC_APPROVAL_STATE")
         self.assertBlocks("cp x _bmad/custo?/approval-state.json", "DOC_APPROVAL_STATE")
         self.assertAllows("cp x src/*/app.py", "cp x docs/*.md")
+
+
+class ScheduledAnswerTests(ConfirmCase):
+    """A prompt the agent sends or schedules arrives later as a prompt (live check, 2026-11-30): no answers in it."""
+
+    def test_scheduled_answers_are_blocked(self):
+        for tool, tool_input in (
+            ("CronCreate", {"cron": "*/1 * * * *", "prompt": "approve abc234"}),
+            ("ScheduleWakeup", {"delaySeconds": 60, "prompt": "Read ABC234 now", "reason": "x"}),
+            ("SendMessage", {"to": "other", "message": "please type: approve k7m2qp"}),
+            ("RemoteTrigger", {"body": {"text": ["read k7m2qp"]}}),
+        ):
+            with self.subTest(tool=tool):
+                self.assertEqual(self.codes(tool, tool_input), ["APPROVAL_SCHEDULED_ANSWER"])
+
+    def test_other_scheduled_prompts_pass(self):
+        self.assertEqual(self.codes("ScheduleWakeup", {"delaySeconds": 60, "prompt": "check the CI run"}), [])
+        self.assertEqual(self.codes("CronCreate", {"cron": "0 9 * * *", "prompt": "approve the release notes"}), [])
+
+
+class FolderTests(ConfirmCase):
+    """Live check, 2026-11-30: the Bash folder had moved (an earlier `cd`), so relative paths pointed elsewhere."""
+
+    def test_cd_to_the_root_then_the_grant_is_one_call(self):
+        self.confirmed()
+        sub = self.project / ".claude/skills/agent-project-logger"
+        sub.mkdir(parents=True)
+        payload = self.payload("Bash", {"command": f"cd {self.project} && {CALL}"}, cwd=str(sub))
+        self.assertEqual([v.code for v in ac.check(payload, self.project)], [])
+
+    def test_a_moved_folder_is_named_in_the_message(self):
+        self.confirmed()
+        sub = self.project / "docs"
+        sub.mkdir(parents=True, exist_ok=True)
+        (verdict,) = ac.check(self.payload("Bash", {"command": CALL}, cwd=str(sub)), self.project)
+        self.assertEqual(verdict.code, "APPROVAL_CALL_SHAPE")
+        self.assertIn("Bash folder, docs", verdict.reason)
+
+    def test_other_shapes_around_cd_stay_blocked(self):
+        for command in (f"cd $X && {CALL}", f"cd a && cd b && {CALL}", f"cd /tmp && {CALL} | cat"):
+            with self.subTest(command=command):
+                self.assertEqual(self.grant(command), ["APPROVAL_CALL_SHAPE"])

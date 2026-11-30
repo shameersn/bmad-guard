@@ -40,6 +40,9 @@ Reason codes (they block the Bash call):
                            CLAUDE...`), which the script uses to know it runs inside Claude Code.
   APPROVAL_NESTED_SESSION  the command starts another Claude Code session (`claude`, `npx @anthropic-ai/claude-code`):
                            its prompts would look typed by a person. `claude --version` and `--help` are allowed.
+  APPROVAL_SCHEDULED_ANSWER  a tool that sends or schedules a prompt (CronCreate, ScheduleWakeup, RemoteTrigger,
+                           SendMessage) carries text that looks like an answer (`approve <code>`, `read <code>`): it
+                           could arrive later as if the person typed it.
 
 The store is `.bmad-guard/approvals/requests.json` (git-ignored, local). The agent's own writes to it are blocked
 (`DOC_APPROVAL_STATE`, document_guard.py and bash_write_guard.py). Known limits are in references/guard-rules.md
@@ -90,7 +93,24 @@ STEPS = ("approve", "read")
 PROMPT_RE = re.compile(r"\s*(approve|read)\s+([a-z0-9]{6})\s*\.?\s*", re.IGNORECASE)
 PYTHON_RE = re.compile(r"python(3(\.\d+)?)?(\.exe)?")
 INTERPRETERS = {"uv", "uvx", "pipx", "node", "perl", "ruby", "source", ".", "exec", "eval", "xargs"}
-READ_ONLY = {"cat", "head", "tail", "less", "more", "grep", "egrep", "rg", "wc", "ls", "file", "stat", "diff"}
+READ_ONLY = {
+    "cat",
+    "head",
+    "tail",
+    "less",
+    "more",
+    "grep",
+    "egrep",
+    "rg",
+    "wc",
+    "ls",
+    "file",
+    "stat",
+    "diff",
+    "find",
+    "tree",
+}
+FIND_WRITES = {"-delete", "-fprint", "-fprint0", "-fprintf", "-fls", "-ok", "-okdir"}
 DOC_TYPE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/\-]{0,200}")
 # The options of grant_approval.py (its parser sets allow_abbrev=False). Value options, then flags.
 VALUE_OPTIONS = ("--doc-path", "--doc-type", "--state-file", "--status-field", "--approved-value", "--approved-by",
@@ -354,6 +374,37 @@ def nested_session(inv: sp.Invocation) -> bool:
     return any(NESTED_MARK in t for t in texts)
 
 
+def _reads(inv: sp.Invocation) -> bool:
+    """A program that only reads: on the list, no redirect, no arguments from stdin; `find` without a write action
+    (its -exec commands are separate invocations and are checked on their own)."""
+    if inv.name not in READ_ONLY or inv.redirects or inv.dynamic_tail:
+        return False
+    return inv.name != "find" or not any(w.text in FIND_WRITES for w in inv.args)
+
+
+def _plain_cd(inv: sp.Invocation) -> bool:
+    """`cd <one fixed folder>`, nothing else."""
+    return (
+        inv.name == "cd"
+        and len(inv.args) == 1
+        and not inv.args[0].dynamic
+        and not inv.args[0].glob
+        and not inv.args[0].text.startswith("-")
+        and not inv.redirects
+    )
+
+
+def call_folder(command: str, cwd: str) -> str:
+    """The folder a grant call runs in: the Bash folder, or the folder of a leading `cd <folder> &&`."""
+    try:
+        invocations = list(sp.walk(command))
+    except sp.ParseError:
+        return cwd
+    if len(invocations) == 2 and _plain_cd(invocations[0]):
+        return os.path.realpath(os.path.join(cwd, invocations[0].args[0].text))
+    return cwd
+
+
 def classify(command: str, cwd: str) -> tuple[str, list[str] | None]:
     """What a Bash command does with the grant script:
     ("none", None) nothing; ("read", None) only reads it (or prints its help); ("call", argv) exactly one plain
@@ -385,8 +436,11 @@ def classify(command: str, cwd: str) -> tuple[str, list[str] | None]:
         return ("shape", None) if SCRIPT_MARK in command.lower() else ("none", None)
     if all(_help(inv, cwd) for inv in touching):
         return "read", None
-    if all(inv.name in READ_ONLY and not inv.redirects and not inv.dynamic_tail for inv in invocations):
+    if all(_reads(inv) for inv in invocations):
         return "read", None  # every program in the command only reads
+    if len(invocations) == 2 and _plain_cd(invocations[0]):
+        cwd = os.path.realpath(os.path.join(cwd, invocations[0].args[0].text))  # `cd <folder> && python3 ...`
+        invocations = invocations[1:]
     if len(invocations) != 1:
         return "shape", None
     inv = invocations[0]
@@ -473,15 +527,22 @@ def check(payload: dict, root: Path) -> list[hc.Verdict]:
     if kind == "shape":
         return _shape(f"This command runs, copies, links or changes {SCRIPT_NAME} in a shape the guard cannot check.")
     assert argv is not None
+    start = call_folder(command, start)
+    where = rel_path(root, start, start) or "the project root"
+    if os.path.realpath(start) == os.path.realpath(str(root)):
+        where = "the project root"
+    folder = (
+        f" (relative paths are read from the Bash folder, {where}; start with `cd <project root> &&` or use full paths)"
+    )
     opts = parse_grant_args(argv)
     if opts is None:
         return _shape("The command has an unknown, shortened or repeated option.")
     doc_path, doc_type, state = opts.get("--doc-path"), opts.get("--doc-type"), opts.get("--state-file")
     rel = rel_path(root, doc_path, start) if isinstance(doc_path, str) and doc_path else None
     if rel is None or not isinstance(doc_type, str) or not DOC_TYPE_RE.fullmatch(doc_type):
-        return _shape("It needs one --doc-path inside the project and one --doc-type.")
+        return _shape("It needs one --doc-path inside the project and one --doc-type" + folder + ".")
     if not isinstance(state, str) or rel_path(root, state, start) != STATE_REL:
-        return _shape(f"--state-file must be the project's {STATE_REL}.")
+        return _shape(f"--state-file must be the project's {STATE_REL}{folder}.")
     mode = opts.get("--hash-mode", "full")
     if mode not in ("full", "build"):
         return _shape("--hash-mode is full or build.")
@@ -544,7 +605,35 @@ def _confirmed(
     return None, why
 
 
-GUARDS = [hc.Guard(GUARD, ("Bash",), check)]
+SCHEDULE_TOOLS = ("CronCreate", "ScheduleWakeup", "RemoteTrigger", "SendMessage")
+ANSWER_RE = re.compile(r"\b(approve|read)\s+[a-z0-9]{6}\b", re.IGNORECASE)
+
+
+def _texts(value: object) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _texts(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _texts(item)
+
+
+def check_scheduled(payload: dict, root: Path) -> list[hc.Verdict]:
+    """A prompt the agent sends or schedules must not carry an answer to Warden's questions."""
+    if any(ANSWER_RE.search(text) for text in _texts(payload["tool_input"])):
+        return [
+            verdict_of(
+                "APPROVAL_SCHEDULED_ANSWER",
+                "This tool would send or schedule a prompt that looks like an answer to agent-approval-grant "
+                "(Warden) (`approve <code>` or `read <code>`). Only the developer types those answers.",
+            )
+        ]
+    return []
+
+
+GUARDS = [hc.Guard(GUARD, ("Bash",), check), hc.Guard(f"{GUARD}-schedule", SCHEDULE_TOOLS, check_scheduled)]
 
 
 # --- part 4: the ticket, checked by grant_approval.py itself --------------------------------------------------

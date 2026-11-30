@@ -43,7 +43,10 @@ MACHINE_PLATFORMS = ("darwin", "linux", "win32")
 
 # Tools that reach the PreToolUse dispatcher. A guard added later for another tool needs this list changed.
 # PowerShell: a guarded project blocks the tool (powershell_guard.py, ADR 0009); no guard can read its commands yet.
-PRE_TOOL_MATCHER = "Bash|PowerShell|Read|Grep|Glob|Write|Edit|MultiEdit|NotebookEdit"
+PRE_TOOL_MATCHER = (
+    "Bash|PowerShell|Read|Grep|Glob|Write|Edit|MultiEdit|NotebookEdit"
+    "|CronCreate|ScheduleWakeup|RemoteTrigger|SendMessage"  # tools that send a prompt (approval_confirm)
+)
 
 # (event, matcher or None for all, skill folder, script, extra hook fields).
 # PreToolUse: "onFailure": "block" turns a crash or timeout of the hook (exit 1, no exit 2) into a block.

@@ -78,10 +78,10 @@ Ask a second, separate confirmation: "Please confirm you have read through the e
 
 ### Grant it
 
-Only after both confirmations are recorded, run this as one plain command (no `cd`, `&&`, pipe or `sh -c`, or the hook blocks it with `APPROVAL_CALL_SHAPE`):
+Only after both confirmations are recorded, run this as one plain command, starting with `cd` to the project root (the Bash folder may have moved). Nothing else: no other `&&`, pipe or `sh -c`, or the hook blocks it with `APPROVAL_CALL_SHAPE`:
 
 ```
-python3 {skill-root}/scripts/grant_approval.py \
+cd "{project-root}" && python3 {skill-root}/scripts/grant_approval.py \
   --doc-path "<doc_path>" \
   --doc-type "<doc_type>" \
   --state-file "{agent.state_file}" \

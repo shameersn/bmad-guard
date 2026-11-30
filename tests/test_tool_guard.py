@@ -120,6 +120,7 @@ class RunTests(unittest.TestCase):
                 "review-record",
                 "powershell-guard",
                 "warden-confirm",
+                "warden-confirm-schedule",
             ],
         )
 
