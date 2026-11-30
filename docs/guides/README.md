@@ -41,6 +41,29 @@ Other words: **L1** is the Claude Code hooks, **L2** the git hooks (`pre-commit`
 (planned). **FRD** is the functional requirements document of one feature (`F-001`); **FR** is one requirement in it
 (`FR-F001-02`). A **thin story** points to FR ids and holds no requirement text.
 
+## Who approves what
+
+R: does the work. A: approves, one person. C: asked before. I: told after. "Warden" means the approval is recorded by
+Warden (`agent-approval-grant`) after two questions; the person in the A column answers them.
+
+| What | BA | PO | Architect | Developer | Reviewer | Tech lead / release manager |
+|---|---|---|---|---|---|---|
+| Brief (Mary, Voss) | R | **A** (Warden) | I | | | |
+| Customer acknowledgement of the brief summary | R | C | | | | |
+| PRD (John) | R | **A** (Warden) | C (feasibility) | I | | |
+| FRD per feature (Fenn, Iris) | R | **A** (Warden); decides disputed findings | C | I | | |
+| Architecture (Winston) | C | C | R, **A** (Warden) | I | | I |
+| Tech-stack list | | | R, **A** (Warden) | I | | |
+| Thin stories (Sloane) | R | **A** (no Warden step; the coverage script checks them) | C (technical stories) | I | | |
+| A change to an approved FRD during a build | R (reopen, edit) | **A** (in now or later) | C | I (re-plan) | I | |
+| Plan of a story (`bmad-build`) | | | C | R, **A** (Warden) | | |
+| Code | | | | R | | |
+| Review and review record | | | | I | R, **A** (fresh session) | |
+| Merge of the pull request | | | | R | C | **A** (outside Guarded BMAD) |
+| Release and deployment | | I | C | C | | R, **A** (outside Guarded BMAD) |
+
+The approver of a document must not be the agent. Claude never answers Warden's questions for you.
+
 ## Where the rules are
 
 - Tool-call rules (`CMD_`, `PATH_`, `DOC_`, `GATE_`, `CONTENT_`, `REVIEW_`, `PS_`): [guard-rules.md](../../module/skills/tool-guard/references/guard-rules.md).
