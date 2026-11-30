@@ -15,6 +15,15 @@ Guides for the people who use Guarded BMAD in the pilot (GUARD-3, T0). Start wit
 
 Deck: [Guarded BMAD pilot briefing](https://claude.ai/artifact/GZAHhyHojnMoc6Hn2hktkD) (10 slides, a Claude artifact; private until Shameer shares it; exports to .pptx or PDF). Built from these docs: if they change, update the deck.
 
+> **Claude Code only.** The pilot guards Claude Code. If you use BMAD from **GitHub Copilot or Cursor**, only the git
+> hooks (L2) guard your work. Not guarded there: the prompt check (secrets and patient identifiers go to the model),
+> the command and path guards (`rm -rf`, `git reset --hard` and secret files are not stopped), the document guard (the
+> agent can edit `approval-state.json` and approval fields), the write gate (code can be written with no approved plan
+> or ready story), and the hook-written review record. Still guarded at `git commit` and `git push`: secrets and PHI in
+> staged files, approval fields without a Warden entry, the tech-stack list, and a review record before a push (without the
+> Claude Code hook there is no build record and the review record cannot be written by the hook, so it proves less). Use Claude Code for pilot work, or treat Copilot and Cursor work as unguarded until they
+> offer blocking hooks (Phase 4).
+
 ## Names you will see
 
 The guides use a person's name for each agent. The skill id is what you type or what Claude Code shows. The first

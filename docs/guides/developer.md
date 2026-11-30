@@ -144,3 +144,5 @@ If a command is safe and blocked, run it yourself in your terminal, or add a scr
 - A person can skip a local hook. The design accepts this (ADR 0002), and the pilot rules forbid it.
 - Pre-push does not check the story's FRD. Code committed before the FRD was reopened can be pushed; the reviewer
   catches it.
+- Copilot and Cursor get the git hooks only: no prompt check, no command or path guards, no write gate. See the box at
+  the top of the [guides README](README.md).
