@@ -296,9 +296,9 @@ Claude Code hooks on Windows for BAs and PMs: the hook command (`python` / `pyth
 - **Manual check:** `docs/guides/windows-check.md` (11 steps, a results table). A `windows-latest` CI job runs only the Windows-safe tests (its own commit).
 - **Accepted and documented:** `cmd /c` and `powershell -c` from Bash (like `python -c`); 8.3 short names for files that do not exist yet; a junction in the setup link check; `python3` found by `PATH`; native `rd /s`, `del /s`, `Remove-Item -Recurse` through Git Bash; Defender start time (measured in the checklist).
 
-- [ ] **T9 manual check on a real Windows machine** (`docs/guides/windows-check.md`). Owner: one named BA, with Shameer. Not run.
-- [ ] **Questions for Manesh G (do not block):** which Python and which Git do the BAs have? Are there PowerShell-only machines (no Git for Windows)? Is `python3` the Microsoft Store stub on any machine?
-- [ ] **Phase 4 (Windows):** real PowerShell guards; an `msvcrt` queue lock; Windows Credential Manager for the key; guards for native Windows delete commands (`rd /s`, `del /s`, `Remove-Item -Recurse`); a PostToolUse scan; git hooks (L2) for Windows.
+- [ ] **T9 manual check on a real Windows machine** (`docs/guides/windows-check.md`). Owner: one named BA, with Shameer. Not run. Date: 2026-12-22.
+- [ ] **Questions for Manesh G (do not block):** which Python and which Git do the BAs have? Are there PowerShell-only machines (no Git for Windows)? Is `python3` the Microsoft Store stub on any machine? Date: 2026-12-04. (The first two were answered by Shameer's T9 decision (1): Python 3.10+ and Git for Windows; PowerShell-only machines are out of scope. The Store stub question is still open.)
+- [ ] **Phase 4 (Windows)** (date set in the Phase 4 plan, T8): real PowerShell guards; an `msvcrt` queue lock; Windows Credential Manager for the key; guards for native Windows delete commands (`rd /s`, `del /s`, `Remove-Item -Recurse`); a PostToolUse scan; git hooks (L2) for Windows.
 
 ## Pilot success criteria
 
@@ -320,7 +320,7 @@ D12 also uses S1: the HIPAA project joins in week 2 only if wrong blocks stay un
 
 ## Gate 3
 
-Phase 4 starts only when all of these are true:
+Target date: **2026-12-22** (review follow-up plan, D9). Phase 4 starts only when all of these are true:
 
 - [ ] The pilot pack (T0) matches the shipped code, including the Phase 3 additions.
 - [ ] A throwaway session shows guard events and Claude Code events in Grafana (the local Docker stack counts), with the user from the key and no content.
@@ -336,13 +336,13 @@ Phase 4 starts only when all of these are true:
 
 ## Todos
 
-- [ ] **T5 review answers (Shameer, 2026-11-26).** (1) Retire `managed-settings.json` (project paths) once the real-machine test passes. (2) A BMAD project without the manifest stays "allow" for the pilot; decide on "block" after the pilot from the T4 `commits` report. (3) The managed `Edit` deny for the machine folder stays deferred. (4) `setup_guard.py --uninstall` keeps removing a deny rule that equals one of ours (documented). (5) Uninstall keeps the event queue `.bmad-guard/`. Owner: Shameer.
-- [ ] **T5 real-machine checklist** in `docs/managed-settings-rollout.md` ("Manual steps for Shameer and IT"): root install, managed file, rollout steps 1–12, rollback, open checks 1, 2, 3, 4, 5, 8. IT replaces the collector endpoint placeholder. Owner: Shameer with IT.
-- [ ] **Backups of the metrics tables** (`backup.sh` covers the events table only; T4). Owner: Shameer.
+- [ ] **T5 review answers (Shameer, 2026-11-26).** (1) Retire `managed-settings.json` (project paths) once the real-machine test passes. (2) A BMAD project without the manifest stays "allow" for the pilot; decide on "block" after the pilot from the T4 `commits` report. (3) The managed `Edit` deny for the machine folder stays deferred. (4) `setup_guard.py --uninstall` keeps removing a deny rule that equals one of ours (documented). (5) Uninstall keeps the event queue `.bmad-guard/`. Owner: Shameer. Date: 2026-12-22 (with the real-machine test).
+- [ ] **T5 real-machine checklist** in `docs/managed-settings-rollout.md` ("Manual steps for Shameer and IT"): root install, managed file, rollout steps 1–12, rollback, open checks 1, 2, 3, 4, 5, 8. IT replaces the collector endpoint placeholder. Owner: Shameer with IT. Date: 2026-12-22.
+- [ ] **Backups of the metrics tables** (`backup.sh` covers the events table only; T4). Owner: Shameer. Date: 2026-12-22.
 - [ ] **Pilot people and project** (D12). Owner: Shameer. Date: end of week 1 at the latest.
 - [ ] **Mac or Linux machine for a BA** (D11). Owner: Manesh G. Date: end of week 1. Decides whether T9 exists.
-- [ ] **PostToolUse scan** that warns after a write when a secret was built by a shell command at run time (pilot 1, finding B; the pre-commit hook catches it today). Owner: Shameer. Phase 4.
-- [ ] **Windows support** for BAs and PMs beyond L1 (git hooks, an `msvcrt` queue lock, real PowerShell guards, Credential Manager, native delete commands, the install test on a Windows runner). L1 itself is T9 (simulated; the manual check is open). Owner: Shameer. Phase 4 at the latest.
+- [ ] **PostToolUse scan** that warns after a write when a secret was built by a shell command at run time (pilot 1, finding B; the pre-commit hook catches it today). Owner: Shameer. Phase 4; the date is set in the Phase 4 plan (T8, 2026-12-22).
+- [ ] **Windows support** for BAs and PMs beyond L1 (git hooks, an `msvcrt` queue lock, real PowerShell guards, Credential Manager, native delete commands, the install test on a Windows runner). L1 itself is T9 (simulated; the manual check is open). Owner: Shameer. Phase 4 at the latest; the date is set in the Phase 4 plan (T8, 2026-12-22).
 - [ ] **Retention approved** by the compliance owner (D6). Owner: Shameer. Date: before Gate 3.
 - [ ] **IT contact** for hosting the stack (D6). Owner: Shameer. Date: before the hosting plan is final (T2).
 - [ ] **Trial run** of the clinic booking project (D15). Owner: Shameer. Date: before the pilot starts.
