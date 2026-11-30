@@ -608,14 +608,13 @@ def cell(text: str) -> str:
 
 
 NOT_COVERED = (
-    "**No live model session.** The cases drive the hooks with the documented stdin JSON, through the command "
-    "lines in the sandbox's `.claude/settings.json`, as Claude Code runs them. `claude -p` could not call the model "
-    "on this machine (`docs/hooks.md`), so Claude Code itself never issued the calls. Still open (open checks 1, 2, "
-    "5 and 8 in `docs/hooks.md`): whether the model sees the block message and stops, how a `systemMessage` is "
-    "shown, and whether exit 2 holds in `bypassPermissions` mode.",
-    "**Subagent session ids are unverified** (`docs/hooks.md`, open check 7). The same-session cases use two "
-    "top-level session ids. Whether a subagent shares its parent's id is not known; run the review in a fresh "
-    "top-level session.",
+    "**The suite does not start a model.** The cases drive the hooks with the documented stdin JSON, through the "
+    "command lines in the sandbox's `.claude/settings.json`, as Claude Code runs them. What a real session does was "
+    'checked separately with `claude -p` (`docs/hooks.md`, "Live checks of 2026-11-30"): a block holds in '
+    "`bypassPermissions`, the model stops after it, a warning reaches the model and the user, and the Warden "
+    "answers flow works end to end. The interactive view of a `SessionStart` message is still open (check 5).",
+    "**Subagents** share their parent's session id and carry `agent_id` (live check, open check 7). The "
+    "same-session cases use two top-level session ids; run the review in a fresh top-level session.",
     "**Permission deny rules** (`permissions.deny`) are the second layer and are not exercised: only the hooks "
     'are driven. The managed-settings files are templates and are not installed here. The "Machine scripts" '
     "cases run the hooks from a temp machine folder (never a system path, never as root); a root-owned folder, the "

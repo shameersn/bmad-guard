@@ -331,7 +331,7 @@ Target date: **2026-12-22** (review follow-up plan, D9). Phase 4 starts only whe
 - [ ] The Phase 2 "Managed settings rollout todos" each have an owner and a date, and the ones for this phase are closed.
 - [ ] The CI check fails a pull request that skipped the local hooks on one project in `enforce` mode; the default stays `off` (if T6 stays in the phase).
 - [ ] A BA on Windows runs the planning flow with the L1 guards (T9 is built and simulated; the real-machine check `docs/guides/windows-check.md` is open).
-- [ ] `scripts/install_test.py` and `scripts/red_team.py` pass; the Phase 3 red-team report is committed.
+- [ ] `scripts/install_test.py` and `scripts/red_team.py` pass; the Phase 3 red-team report is committed. **Status (2026-11-30):** both pass (205 checks, 103 cases) and `docs/reports/phase-3-red-team.md` and `docs/reports/phase-3-install-test.md` are committed. Not ticked: the CI cases wait for T6, and T8 re-runs both on the final code.
 - [ ] A draft Phase 4 plan exists.
 
 ## Todos
