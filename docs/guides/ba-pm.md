@@ -168,9 +168,9 @@ What is not checked (D6, `docs/plans/phase-3-review-followups.md`):
 
 - Code committed **before** the FRD was reopened can still be pushed. Pre-push checks the review record, not the FRD.
   The reviewer must check that the story's FRD is approved and that the plan was approved after it.
-- An approved FRD that is **edited without a reopen** keeps `approval_status: approved` in its front matter. The write
-  gate reads the front matter, so it does not see the edit. `pre-commit` blocks the FRD itself
-  (`COMMIT_APPROVAL_STALE`) and Sentry blocks the next planning step (`stale`). Always reopen first.
+- An approved FRD that is **edited without a reopen** keeps `approval_status: approved` in its front matter. The gate
+  compares it with Warden's record, so the next code write is blocked (`GATE_READY_FRD_UNAPPROVED`, "edited after
+  approval"); `pre-commit` blocks the FRD itself (`COMMIT_APPROVAL_STALE`). Always reopen first.
 
 ## FRDs (steps 14-17)
 

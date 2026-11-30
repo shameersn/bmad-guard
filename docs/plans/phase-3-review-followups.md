@@ -58,6 +58,7 @@ Outside Claude by design. Only step 6–7 gets a small change (D5). Step 5 stays
 - **D3. Architecture.** A walkthrough and a checklist in `ba-pm.md` now: approve the architecture, then the tech-stack list. Decide on a reviewer agent after the pilot.
 - **D4. Release.** A hand-off section only. Guarded BMAD stops at the merged pull request. After that, Experion's normal release process applies; the tech lead or release manager signs off. No release guards.
 - **D5. Customer acknowledgement.** An optional `customer_ack` block (date, who, brief version, link). For information only; no gate reads it. **Changed while building (2026-11-30):** it goes in `customer-ack.md` next to the brief, not in the brief, because a change to an approved brief makes its approval stale (`COMMIT_APPROVAL_STALE`).
+- **D6b. FRD record check (added 2026-11-30, found while writing item 4).** The ready-for-dev gate now compares an approved FRD with its Warden entry (`frd-F-<nnn>`), like the architecture: an FRD edited or reopened after approval blocks code writes. An FRD with no entry keeps the front-matter rule (pre-commit blocks it at commit).
 - **D6. Pre-push gap.** Code written before the FRD was reopened can still be pushed. Document this only. Add a pre-push check in Phase 4 if the pilot shows it is needed.
 - **D7. Token rules (D1).**
   - Two separate prompts, one per confirmation.
