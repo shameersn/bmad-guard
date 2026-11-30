@@ -32,6 +32,7 @@ Ask Claude to run `bmad-code-review`. The Guarded BMAD override adds these rules
 - List every changed file from `git diff` and compare it with the plan's "Impacted Modules & Files". A file outside the plan is a finding.
 - For a thin story (`requirements` in its front matter), review the code against the FRD, not against the story: the skill reads the acceptance criteria and key transactions of the story's FR ids from the FRD (`frd_parse.py`). Each finding names the FR id and the criterion number (for example FR-F001-02 criterion 3). A criterion with no code and no test is a finding. If the FRD cannot be read, the review says the FRD check was not done and lowers its confidence. A technical story has no FRD check: review it against the architecture section it names.
 - Score the review's own confidence (how complete this review was, not how good the code is).
+- **Check the FRD by hand** (pre-push does not): the story's FRD is approved in `_bmad/custom/approval-state.json` and not `superseded`, and the plan was approved after that FRD approval. If the FRD was reopened or approved again after the plan, the code was built on an old FRD: that is a CRITICAL finding (see "Change during a build" in the [BA / PM guide](ba-pm.md)).
 
 ### 3. The record
 

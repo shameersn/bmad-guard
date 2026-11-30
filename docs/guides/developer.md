@@ -102,6 +102,15 @@ Details and the other `COMMIT_*` ids: `module/hooks/README.md`.
 
 Ask a colleague to review in a **fresh session**. They commit a review record on its own. Then you push. `pre-push` blocks with a `PUSH_*` id if the review is missing, too old, from the build session, or not `pass`. See the [reviewer guide](reviewer.md).
 
+### 7. When the FRD changes during your build
+
+The PO decides whether a change to the FRD goes in now. If it does, the BA reopens the FRD with Warden. Your next
+code change is then blocked with `GATE_READY_FRD_UNAPPROVED`. Stop and wait for the new approval. Then run
+`bmad-build` again: it writes a new plan from the new FRD, and you approve that plan again with Warden. Code you
+already wrote stays on your branch; the new plan says what to keep, change or remove. Do not push code built on the
+old FRD as if nothing changed: the reviewer checks it (the full rule is in the [BA / PM guide](ba-pm.md), "Change
+during a build").
+
 ## Sensitive paths and destructive commands
 
 Blocked for the agent (rule ids in `guard-rules.md`):
@@ -130,3 +139,5 @@ If a command is safe and blocked, run it yourself in your terminal, or add a scr
 - Your own global `~/.claude` settings (deny or ask rules, your own hooks) can block before the project guard runs. Then you see a Claude Code permission message, not a rule id. To check the guard alone, run `claude --setting-sources project,local`.
 - Free-text PHI (names, diagnoses in a sentence) is not seen.
 - A person can skip a local hook. The design accepts this (ADR 0002), and the pilot rules forbid it.
+- Pre-push does not check the story's FRD. Code committed before the FRD was reopened can be pushed; the reviewer
+  catches it.

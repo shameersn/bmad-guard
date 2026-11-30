@@ -132,6 +132,24 @@ document in chat; the workflow sets it to draft and Sentry blocks the next step 
 the new version. The old approval stays in `approval-state.json`, flagged `superseded`. Versions are
 never overwritten.
 
+**Change during a build (an approved FRD that stories are built from).** The PO decides whether the change goes in
+now or waits for a later story. If it goes in now:
+
+1. The BA asks Warden to **reopen** the FRD (do not just edit it), changes it with Fenn, and Iris reviews it again.
+2. From that moment the write gate blocks every source write for stories of that feature
+   (`GATE_READY_FRD_UNAPPROVED`). A developer in the middle of a build sees the block on the next code change.
+3. The PO approves the new FRD with Warden. If FR ids were added, moved or removed, Sloane updates the stories.
+4. The developer runs `bmad-build` again: the plan is written for the new FRD and **approved again** with Warden.
+   Code already written stays on its branch; the new plan says what to keep, change or remove.
+
+What is not checked (D6, `docs/plans/phase-3-review-followups.md`):
+
+- Code committed **before** the FRD was reopened can still be pushed. Pre-push checks the review record, not the FRD.
+  The reviewer must check that the story's FRD is approved and that the plan was approved after it.
+- An approved FRD that is **edited without a reopen** keeps `approval_status: approved` in its front matter. The write
+  gate reads the front matter, so it does not see the edit. `pre-commit` blocks the FRD itself
+  (`COMMIT_APPROVAL_STALE`) and Sentry blocks the next planning step (`stale`). Always reopen first.
+
 ## FRDs (steps 14-17)
 
 - **One FRD per PRD feature.** Ask Fenn for one feature (`F-001`). It writes
