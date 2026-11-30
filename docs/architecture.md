@@ -113,6 +113,11 @@ Notes on the diagram:
 - **Approval is by hash.** Warden stores a hash of the text. A later edit makes Sentry say `stale`, and sets the document back to `draft`.
 - **The write gate** blocks any source write until the current plan is approved and unchanged and the story is ready. It also writes the **build record** (which session built the story).
 - **The review record** is written by the hook, not by the model. The push check refuses a reviewer who is a build session.
+- **Where Guarded BMAD stops.** The last guard is `pre-push` (and the CI check, when T6 is built). Merge, release,
+  environments, deployment approval and rollback are **not** guarded: they follow the project's normal release process.
+  The tech lead (or the release manager) approves the merge and the release, outside Guarded BMAD. What they get from
+  it: every pushed source commit has a review record, every approved document has a Warden entry, and the events
+  show what was blocked. A release guard is not planned for the pilot.
 
 ## 4. One tool call through the dispatcher (L1, `PreToolUse`)
 

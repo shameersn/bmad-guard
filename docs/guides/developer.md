@@ -102,6 +102,9 @@ Details and the other `COMMIT_*` ids: `module/hooks/README.md`.
 
 Ask a colleague to review in a **fresh session**. They commit a review record on its own. Then you push. `pre-push` blocks with a `PUSH_*` id if the review is missing, too old, from the build session, or not `pass`. See the [reviewer guide](reviewer.md).
 
+After the push, Guarded BMAD stops. The pull request, the merge and the release follow your project's normal process;
+the tech lead (or release manager) approves them. Nothing in Guarded BMAD blocks or approves a release.
+
 ### 7. When the FRD changes during your build
 
 The PO decides whether a change to the FRD goes in now. If it does, the BA reopens the FRD with Warden. Your next
