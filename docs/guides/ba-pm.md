@@ -31,10 +31,17 @@
 
 Warden runs at the end of the brief, PRD, FRD and architecture workflows. Approval is the manual step: the PO (or the person accountable) answers Warden's questions. Nothing else needs to be signed outside Claude. Warden asks:
 
-1. "Do you approve the document?" (after you read the review report).
-2. "Please confirm you have read the whole document itself, not only the summary."
+1. "Do you approve the document?" (after you read the review report). If yes, you type `approve <code>`.
+2. "Please confirm you have read the whole document itself, not only the summary." If yes, you type `read <code>`.
 
-Answer each question on its own, with a clear yes. Silence, "ok" to something else, or "looks fine" is not approval. A "no" keeps the document in draft.
+Warden shows the code (six letters and digits, new for each approval). Type each answer **yourself**, as the whole
+message, one after the other. After each one a line from the guard confirms what it recorded:
+`[approval confirmation] Recorded your answer 1 of 2 (approve) for <document>`. Check that the document name is the one
+you mean. A plain "yes", "ok" or "looks fine" is not recorded, and a "no" keeps the document in draft.
+
+The guard, not Claude, checks this: Warden's script is blocked (`APPROVAL_NOT_CONFIRMED`) unless both answers came
+from you, in this session, for this exact text, within the last 10 minutes. If the document changes in between, or you
+wait too long, Warden asks again with a new code.
 
 On a yes, Warden sets `approval_status: approved`, raises `version`, saves a hash of the text in `_bmad/custom/approval-state.json`, and commits the document and the state file together. You see who approved and when in that file and in the git log.
 
@@ -111,7 +118,7 @@ approver; Customer = the external client.
 | 1 | Brief v1 from client inputs | AI | Mary (`bmad-agent-analyst`, menu CB → `bmad-product-brief`) | Confidence score. |
 | 2 | Review Brief v1 | AI | Voss (`experion-brief-review`), runs on its own at the end of step 1 | Writes `review-report.md`. |
 | 3 | Corrections → Brief v2 | BA | You, in chat or your editor | An edit to an approved brief sets it back to draft. |
-| 4 | PO approves the Brief | PO | Warden (`agent-approval-grant`) | Two confirmations, version raised, hash recorded. |
+| 4 | PO approves the Brief | PO | Warden (`agent-approval-grant`) | Two typed confirmations (`approve <code>`, `read <code>`) checked by the hook, version raised, hash recorded. |
 | 5 | Client-facing Brief summary | AI | Not built yet (optional, later) | — |
 | 6-7 | Share the summary; customer acknowledges | BA/PO, Customer | Outside Claude | Not checked. The PRD needs only the internal approval (step 4). Record the acknowledgement in `customer-ack.md` next to the brief (below). |
 | 8 | PRD (scope, features, NFRs) | AI | John (`bmad-agent-pm`, menu PRD → `bmad-prd`) | Sentry checks the brief first. Each feature gets an id `F-001`…, each NFR `NFR-001`… with "Applies to". |
@@ -280,11 +287,11 @@ The diagram is in [architecture.md](../architecture.md).
 - Use `gate: generic` to skip a story that has open questions.
 - Copy FRD text (an acceptance criterion, a rule, a screen label) into a story. Point to the FR id instead.
 - Put real patient or customer data in a prompt, a story or an example. Use fake values.
-- Ask Claude to approve for you. Only Warden's two questions count.
+- Ask Claude to approve for you, or to type the code. Only your own typed answers count.
 - Say "proceed anyway" to a Sentry block.
 
 ## Limits to know
 
-- Warden's two questions are enforced by the skill text, not by a hook. A model that runs the approval script by itself is not stopped. The audit is the `APPROVED` event, the `approved_by` entry and git history.
+- Warden's answers are checked by the hooks in Claude Code only. In Copilot or Cursor nothing checks them. A script the agent writes, or `python -c`, that writes the approval file itself is not seen; the pre-commit hash check and the `APPROVED` event are the backstop.
 - Only the front matter of a document counts for `approval_status`. A "Status: Approved" row in the text is only text.
 - Free-text patient data (names, diagnoses in a sentence) is not seen by the prompt check.

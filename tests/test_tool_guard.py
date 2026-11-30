@@ -103,6 +103,7 @@ class RunTests(unittest.TestCase):
                 "content_scan",
                 "review_record",
                 "powershell_guard",
+                "approval_confirm",
             ),
         )  # T2 to T5, T7 and GUARD-3 T9 register their guards here
         self.assertEqual(self.run_call(CALL, [])[1], [])
@@ -118,6 +119,7 @@ class RunTests(unittest.TestCase):
                 "content-scan",
                 "review-record",
                 "powershell-guard",
+                "warden-confirm",
             ],
         )
 

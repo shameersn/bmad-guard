@@ -31,7 +31,7 @@ guard  + Voss (brief Iris +   tech stack   ready-for  gate    commit   record
 |---|---|---|---|
 | 0–3 | Why guards: the model writes, guards outside it decide | Talk | |
 | 3–6 | Setup is real: stack up, `setup_guard.py --check`, a PHI prompt blocked | Live | |
-| 6–14 | Brief, Voss review, Warden says no, Sentry blocks the PRD, then two yes answers | Live | `demo/1-brief` |
+| 6–14 | Brief, Voss review, Warden says no, Sentry blocks the PRD, then the two typed answers (`approve <code>`, `read <code>`) | Live | `demo/1-brief` |
 | 14–19 | PRD, FRDs, architecture, thin stories (Sloane): start the PRD, then jump; show an FRD, its review, the approvals in git, and `stories.md` with one thin story | Skip | `demo/4-stories` |
 | 19–22 | Ready-for-dev gate: open question blocks, resolve by hand, allowed; a story blocked by its FRD | Live | |
 | 22–30 | Code before plan blocked; `bmad-build` story F001-01; code and tests; plan edit blocked | Live | `demo/5-story1-built` |

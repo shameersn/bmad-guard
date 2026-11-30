@@ -29,6 +29,7 @@ The warning, the block reason and the events carry rule ids and the error type o
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -37,6 +38,8 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import prompt_check as pc  # noqa: E402 - sibling module, found through the line above
+
+CONFIRM_SCRIPT = HERE.parents[1] / "tool-guard" / "scripts" / "approval_confirm.py"
 
 TAG = "[prompt-guard]"
 AGENT = f"{pc.GUARD}/HOOK"
@@ -66,6 +69,45 @@ def hook_output(result: dict, warnings: list[str]) -> dict | None:
     return None
 
 
+def _confirmations():
+    """The Warden confirmation module of the sibling tool-guard skill (approval_confirm.py), or None when it is not
+    installed. Loaded only for a prompt that looks like a confirmation."""
+    if not CONFIRM_SCRIPT.is_file():
+        return None
+    if "approval_confirm" in sys.modules:
+        return sys.modules["approval_confirm"]
+    tool_scripts = str(CONFIRM_SCRIPT.parent)
+    if tool_scripts not in sys.path:
+        sys.path.append(tool_scripts)  # its own siblings (hook_common, shell_parse); after this skill's folder
+    spec = importlib.util.spec_from_file_location("approval_confirm", CONFIRM_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["approval_confirm"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def confirmation(prompt: str, root: Path, session: str) -> dict | None:
+    """The hook answer for `approve <code>` / `read <code>` (Warden's two questions), or None for any other prompt.
+    The prompt still goes to the model. A failure here never blocks a prompt: the grant is then refused later."""
+    if not (len(prompt) <= 40 and prompt.strip().lower().startswith(("approve", "read"))):
+        return None
+    try:
+        module = _confirmations()
+        found = module.confirm(root, prompt, session) if module else None
+    except Exception as err:
+        text = f"[approval confirmation] Not recorded: the hook failed ({type(err).__name__}). Ask Warden again."
+        pc.emit("warn", "APPROVAL_CONFIRM_ERROR", root, AGENT, error=type(err).__name__)
+        return {"systemMessage": text}
+    if not found:
+        return None
+    verdict, code, fields = found["event"]
+    pc.emit(verdict, code, root, AGENT, session_id=session, **fields)
+    return {
+        "systemMessage": found["user"],
+        "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": found["model"]},
+    }
+
+
 def run(payload: dict) -> dict | None:
     prompt = payload.get("prompt") or ""
     if not isinstance(prompt, str) or not prompt.strip():
@@ -73,8 +115,29 @@ def run(payload: dict) -> dict | None:
     cwd = payload.get("cwd")
     root = pc.project_root(Path(cwd) if isinstance(cwd, str) and cwd else None)
     result, warnings = pc.check(prompt, root)
-    pc.record(result, root, AGENT, session_id=str(payload.get("session_id", "")))
-    return hook_output(result, warnings)
+    session = str(payload.get("session_id", ""))
+    pc.record(result, root, AGENT, session_id=session)
+    answer = hook_output(result, warnings)
+    if result["result"] == "block":
+        return answer
+    return merge(answer, confirmation(prompt, root, session))
+
+
+def merge(answer: dict | None, extra: dict | None) -> dict | None:
+    """One hook answer from the prompt check's (a warning, or nothing) and the confirmation's: both messages shown."""
+    if not (answer and extra):
+        return answer or extra
+    joined = dict(answer)
+    joined["systemMessage"] = "\n".join(m for m in (answer.get("systemMessage"), extra.get("systemMessage")) if m)
+    contexts = [
+        a.get("hookSpecificOutput", {}).get("additionalContext") for a in (answer, extra) if a.get("hookSpecificOutput")
+    ]
+    if any(contexts):
+        joined["hookSpecificOutput"] = {
+            "hookEventName": "UserPromptSubmit",
+            "additionalContext": "\n".join(c for c in contexts if c),
+        }
+    return joined
 
 
 def unguarded(payload: dict) -> bool:

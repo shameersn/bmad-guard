@@ -112,7 +112,7 @@ Written for the document guard (file tools) and the Bash write guard (shell). Th
 
 | Rule id | Blocks | Close-but-safe |
 |---|---|---|
-| `DOC_APPROVAL_STATE` | any write to a file named `approval-state.json` (any folder, any spelling of the case), also through a link or `..` | reading it; `python3 .../grant_approval.py --state-file ...` (Warden's own script) |
+| `DOC_APPROVAL_STATE` | any write to a file named `approval-state.json` (any folder, any spelling of the case), also through a link or `..`; any write to `.bmad-guard/approvals/**` (Warden confirmations) | reading them; `python3 .../grant_approval.py --state-file ...` (Warden's own script, checked by the Warden confirmations below); `python3 .../approval_confirm.py request ...` |
 | `DOC_GUARD_RECORD` | any write to `_bmad-output/guard/**` (review and build records) | `_bmad-output/planning-artifacts/**`, `_bmad-output/guard.md` |
 | `DOC_GUARD_CONFIG` | any write to `_bmad/custom/project/guard/**` (`tool-rules.json`, `tech-stack.toml`) | `_bmad/custom/project/bmad-build/**`, `_bmad/custom/bmad-prd.toml` |
 | `DOC_GUARD_SCRIPTS` | any write to the guard itself: `_bmad/custom/guard/**` (git hooks, manifest), `.claude/settings.json`, `.claude/settings.local.json`, the guard skills (`tool-guard`, `prompt-guard`, `ready-for-dev-gate`, `agent-approval-grant`, `agent-approval-gate-check`) in `.claude/skills` and `.agents/skills`, the developer's override of each guard skill (`_bmad/custom/<guard skill>.toml`, for example `prompt-guard.toml` with `phi = "block"`), and every file listed in the setup manifest | reading or running them; other skills (`.claude/skills/my-skill/**`); overrides of other skills (`_bmad/custom/bmad-prd.toml`) not in the manifest |
@@ -153,7 +153,7 @@ Reading stays allowed: `cat`, `grep`, `jq`, `git diff`, `git show`, `cp` from th
 - **A `cd` is followed.** `cd _bmad-output/guard && echo x > a.json` is caught: the targets of one command are also tried from every folder a `cd` or `pushd` in it moves to (the guard does not track subshell scope, so it may be over-cautious).
 - **A variable in the target** (`> "$DIR/approval-state.json"`) is blocked when the text spells a protected name. `> $FILE` is not: nothing in the text says where it points.
 - **A glob** is checked by the folder part and by the file name for the state file (`rm _bmad/custom/approval-*.json`). A wildcard in a folder part is not followed.
-- **Warden and Sentry stay allowed.** The agent starts them as `python3 <skill>/scripts/grant_approval.py --state-file ...`. The state file is an argument of `python3`, not a write target, so the call passes; tests run the exact commands from the Warden and Sentry guides through every guard. The script writes the file itself, after the developer confirmed twice.
+- **Warden and Sentry stay allowed.** The agent starts them as `python3 <skill>/scripts/grant_approval.py --state-file ...`. The state file is an argument of `python3`, not a write target, so the call passes; tests run the exact commands from the Warden and Sentry guides through every guard. The script writes the file itself, after the developer confirmed twice. The grant call itself is checked by the Warden confirmation guard (below).
 - **`find . -name x -delete`** and `rm -rf .` are not this guard's: the command guard blocks them outside the scratch folders, and a folder above the project is never counted as holding a protected place.
 
 ## Write gate
@@ -242,6 +242,42 @@ The record, `_bmad-output/guard/reviews/<story>.json`: `{"story", "reviewed_sha"
 - **A session that applied patches in the review** may have written code for the story (the write gate records its id), and then its own record is refused. Leave the patches as action items, or review again in a new session after they are committed.
 - **Rebase, amend and squash** change commit SHAs: the record is then stale and the review is done again.
 - **A record deleted from a later commit** is not seen by the pre-push hook (it reads the pushed tree only); `DOC_GUARD_RECORD` stops the agent from deleting it.
+
+## Warden confirmations
+
+The person's own typed answers are the proof of Warden's two questions (`approval_confirm.py`, GUARD-3 review follow-up, item 3). Two independent checks: the hook before the call, and Warden's script itself.
+
+1. Warden runs `python3 .claude/skills/tool-guard/scripts/approval_confirm.py request --doc-path <doc> --doc-type <key>`. It stores a request in `.bmad-guard/approvals/requests.json`: a random 6-letter code, the document's path, the doc type, the SHA-256 of the file and the time. A newer request for the same document replaces the older one.
+2. The person types `approve <code>`, then `read <code>`, each as the whole prompt. The prompt-guard hook records each answer with the prompt's `session_id` and shows the person which document and which step it recorded (`APPROVAL_CONFIRMED`). A `read` before an `approve` is not recorded; a new `approve` starts the pair again. The prompt still goes to the model.
+3. The `PreToolUse` guard checks every Bash call. When the grant call passes, the hook leaves a one-time **ticket** on the request.
+4. `grant_approval.py` itself, when it runs inside Claude Code (`CLAUDECODE` is set) in a guarded project, reads the document once and refuses (exit 3, `APPROVAL_NO_TICKET`) unless a ticket at most 2 minutes old exists for this document, doc type and these exact bytes. It then uses the ticket up.
+
+| Rule id | Blocks | Close-but-safe |
+|---|---|---|
+| `APPROVAL_NOT_CONFIRMED` | a grant with no request for that `--doc-path` and `--doc-type`; one answer only; answers from another session; a document that changed since the request; a request older than 60 minutes; a second answer older than 10 minutes; a request already used | the same command after both answers, in the same session (`APPROVAL_CONFIRMATION_USED`) |
+| `APPROVAL_CALL_SHAPE` | any shape other than one plain `python3 <path>/grant_approval.py ...` with fixed arguments: `&&`, a pipe, `sh -c`, `uv run`, a variable, `cp`, `mv`, `sed -i`, `tee`, a redirect, a here-document into Python; any Python call whose script path is a glob or a variable (`grant_approva?.py`, `$S`); a link to the script under another name; an unknown, shortened (`--doc-pa`) or repeated option, or `--approved-at`; a `--state-file` other than `_bmad/custom/approval-state.json`; `--hash-mode build` for anything but `build:<its own path>` | `cat`, `grep`, `head`, `ls` of the script when every program in the command only reads; `python3 <path>/grant_approval.py --help`, also after a `cd` or with `&&` |
+| `APPROVAL_ENV_CLEARED` | `env -i`, `env -u CLAUDE...`, `env --unset=CLAUDE...`, `unset CLAUDE...` in any command | `env FOO=1 cmd` |
+| `APPROVAL_NESTED_SESSION` | `claude ...`, `npx @anthropic-ai/claude-code ...` from Bash: a nested session's prompts would look typed by the person | `claude --version`, `claude --help` |
+| `APPROVAL_NO_TICKET` (script) | `grant_approval.py` inside Claude Code in a guarded project with no fresh ticket, or with a document that changed after the hook checked it | the same script in a person's own terminal (no `CLAUDECODE`), or in a project without the guard |
+
+### Design choices
+
+- **Two checks.** The hook reads the command; the script checks the ticket. A command shape the hook does not recognise gets no ticket, so the script refuses. A document swapped between the hook and the script does not match the ticket's hash. `grant_approval.py` uses `allow_abbrev=False`, so the options the hook read are the options the script uses.
+- **A person's terminal is not affected.** No hook runs there and `CLAUDECODE` is not set: the tech-stack list, the demo set-up, the install test and the red-team sandboxes keep working.
+- **A random code, not a hash prefix.** The agent can edit a draft document, so it could make a hash prefix match; it cannot guess a random code that only a request makes, and it cannot type the answer.
+- **The hook shows the person what was recorded**, in its own words: a model cannot show one code and use it for another document without the person seeing the other document's name.
+- **One lock** (`.bmad-guard/approvals/.lock`, `fcntl`) around each read-change-write of the store. Windows has none (like the event queue).
+- **Reopen is not checked.** `reopen_document.py` only sets a document back to draft.
+- **The request is used up even when another guard blocks the same call.** Ask the two questions again.
+- **An independent security review** (2026-11-30) of the first version found the glob, shortened-option, state-file, nested-session, glob-folder write, read-pipeline and time-of-check gaps; each has a test in `tests/test_approval_confirm.py` and a red-team case (`WARD-5` to `WARD-10`).
+
+### Warden confirmation limits
+
+- A script file or `python3 -c` that writes `approval-state.json` or the store, or imports Warden's code, is not seen by the hook; if it also clears `CLAUDECODE` in a way the hook does not read (inside the script), the ticket check is skipped too. The pre-commit hook still needs a matching Warden entry with the right hash, and the `APPROVED` event and the git commit stay the audit.
+- `--approved-by` and `--requested-at` are written by the agent's command: they are audit fields, not proof. Who typed the answers is in the `APPROVAL_CONFIRMED` events (session id).
+- Copilot and Cursor run no hooks: Warden there still asks for the code, but nothing checks the answers.
+- Subagents: the answers carry the top-level session's id. A grant from a subagent is allowed only if its hook input carries the same `session_id` (open check 7 in `docs/hooks.md`); if it does not, it is blocked (the safe side).
+- Whether a `claude -p` started by a person (not the agent) can type answers: yes, it is the person's own prompt. The guard does not tell a person's `-p` run from an interactive one.
 
 ## Content scan
 
@@ -346,7 +382,7 @@ The guard reads the command text. It cannot see what the command text does when 
 - **The extension file** (`_bmad/custom/project/guard/`) is protected from the file tools and from the shell commands listed above. A script the agent writes and runs (`python3 -c`, a script file, `node -e`) can still write it; so can `awk -i inplace`, `ed`, `tar -x`, an editor started from Bash and a path built from variables.
 - **Approval fields written from Bash.** The shell guard protects the three places above, not Markdown documents. `sed -i 's/pending-approval/approved/' prd.md` is not seen. The pre-commit hook (T6) is the backstop: it blocks a commit of a document whose status is `approved` (or whose `approved_by` / `approved_at` changed) without a matching Warden entry (`COMMIT_APPROVAL_NO_ENTRY`, `COMMIT_APPROVAL_STALE`). `gate: generic` and a removed question only warn there, because a person sets them too. The work tree itself stays changed until someone commits.
 - **Story coverage at commit (`COMMIT_STORY_COVERAGE`).** When a commit stages a file under the stories folder, the pre-commit hook runs Sloane's `story_coverage.py` on the staged stories and FRDs of the features it touches. It only **warns** (an FR in no story or in two, copied FRD text, a bad order, or a check that could not run); the message names codes and story or feature ids, never text. A project without the slicer is skipped silently. A commit that only deletes a story file is not seen. The blocks live elsewhere: Sloane's own run, and the ready-for-dev gate (`GATE_READY_STORY_FR_UNKNOWN`, `GATE_READY_STORY_FR_OTHER_FEATURE`).
-- **Warden's script can be run by the agent.** The two confirmations are enforced by Warden's skill text, not by the hook: a model that runs `grant_approval.py` itself is not stopped. The audit is the `APPROVED` event, the `approved_by` entry and the git commit.
+- **Warden's script and `python -c`.** The hook checks every Bash call that runs `grant_approval.py` (see "Warden confirmations"). A script the agent writes, or `python3 -c`, that imports Warden's code or writes `approval-state.json` itself is not seen. The audit is the `APPROVED` event, the `approved_by` entry, the git commit and the pre-commit hash check.
 - **Document rules look at one edit.** A person can still change anything by hand; the guard stops the agent. Resolution records and approval fields in files that are not Markdown (a `.yaml` story, a `.txt` plan) are not checked.
 - **Documents that teach the markup** (for example `docs/ready-for-dev-markup.md`, with its example `Resolved:` lines and `[ASSUMPTION ...]` tags) are checked like stories: an agent edit that changes those example lines blocks. The developer edits them by hand.
 - **The approved value is `approved`.** Warden's `approved_value` can be set to something else in `customize.toml`; the guard does not read it.

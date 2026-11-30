@@ -5,7 +5,8 @@
 
 Checked on Write, Edit, MultiEdit and NotebookEdit (`file_path` / `notebook_path`). The reason code is the rule id:
 
-  DOC_APPROVAL_STATE    the approval-state.json file (any folder). Only Warden writes it, through its script.
+  DOC_APPROVAL_STATE    the approval-state.json file (any folder). Only Warden writes it, through its script. Also
+                        .bmad-guard/approvals/** (Warden confirmations): only the hooks and approval_confirm.py.
   DOC_GUARD_RECORD      _bmad-output/guard/**: the review and build records. Only guard scripts and hooks write them.
   DOC_GUARD_CONFIG      _bmad/custom/project/guard/**: the project's guard rules and tech-stack list. The developer
                         owns them; an agent that can edit them can widen what it is allowed to do.
@@ -61,7 +62,8 @@ SKILL_DIRS = (".claude/skills", ".agents/skills")
 GUARD_SKILLS = ("tool-guard", "prompt-guard", "ready-for-dev-gate", "agent-approval-grant", "agent-approval-gate-check")
 REASONS = {
     "DOC_APPROVAL_STATE": (
-        "approval-state.json is written only by agent-approval-grant (Warden), after the developer confirms twice. "
+        "approval-state.json and .bmad-guard/approvals are written only by agent-approval-grant (Warden) "
+        "and the guard hooks. "
         "Ask the developer to approve or reopen the document with agent-approval-grant (Warden)."
     ),
     "DOC_GUARD_RECORD": (
@@ -129,6 +131,7 @@ class Zones:
             for base in roots
             for code, rel in (
                 ("DOC_APPROVAL_STATE", "_bmad/custom/approval-state.json"),  # so `rm -r _bmad` is seen to take it
+                ("DOC_APPROVAL_STATE", ".bmad-guard/approvals"),  # Warden confirmations (approval_confirm.py)
                 ("DOC_GUARD_RECORD", "_bmad-output/guard"),
                 ("DOC_GUARD_CONFIG", "_bmad/custom/project/guard"),
                 *(("DOC_GUARD_SCRIPTS", rel) for rel in guard_files(root)),

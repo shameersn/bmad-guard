@@ -27,7 +27,7 @@ error in this script blocks the call and records a GUARD_ERROR / BAD_HOOK_INPUT 
 
 Each guard is a module with `GUARDS = [Guard(...)]`, listed by name in GUARD_MODULES
 (T2: command_guard, path_guard; T3: document_guard, bash_write_guard; T4: write_gate; T5: content_scan;
-T7: review_record; GUARD-3 T9: powershell_guard).
+T7: review_record; GUARD-3 T9: powershell_guard; GUARD-3 review follow-up: approval_confirm).
 content_scan is the one guard that does not fail closed in every project: it catches its own errors and decides
 by the HIPAA setting (see content_scan.py). The dispatcher still fails closed for every other guard.
 """
@@ -53,6 +53,7 @@ GUARD_MODULES: tuple[str, ...] = (
     "content_scan",
     "review_record",
     "powershell_guard",
+    "approval_confirm",
 )
 # module names next to this file
 STAGE = "tool"

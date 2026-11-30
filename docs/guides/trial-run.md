@@ -73,7 +73,7 @@ EOF
 git add -A && git commit -q -m "Tech stack list (draft)"
 ```
 
-Approve it with Warden. For the trial you run Warden's script yourself (a real project uses the Warden skill with its two questions):
+Approve it with Warden. For the trial you run Warden's script yourself, **in your own terminal**, not through Claude (a real project uses the Warden skill with its two questions; through Claude the hook blocks the script with `APPROVAL_NOT_CONFIRMED` until you typed both answers):
 
 ```bash
 python3 .claude/skills/agent-approval-grant/scripts/grant_approval.py \

@@ -29,7 +29,7 @@ if str(SCRIPTS) not in sys.path:
 import pre_tool_use as pt  # noqa: E402 - found through the sys.path line above
 
 LOAD_GUARDS = pt.load_guards  # kept here: `entry()` patches pt.load_guards
-ENV_PREFIXES = ("PG", "MYSQL", "BMAD_GUARD_", "CLAUDE_PROJECT_DIR", "GIT_CONFIG")
+ENV_PREFIXES = ("PG", "MYSQL", "BMAD_GUARD_", "CLAUDE", "GIT_CONFIG")  # CLAUDE: also CLAUDECODE (Warden ticket)
 
 
 def queue(project: Path) -> list[dict]:

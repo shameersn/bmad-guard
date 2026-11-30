@@ -219,6 +219,7 @@ sequenceDiagram
 | write-gate | L1 `PreToolUse` | Write, Edit, MultiEdit, NotebookEdit, Bash write targets | `GATE_*` | Source write needs an approved, unchanged plan and a ready story. Records the build session. | Block |
 | content-scan | L1 `PreToolUse` | Write, Edit, MultiEdit, NotebookEdit, text a Bash command writes to a file | `CONTENT_SECRET`, `CONTENT_PHI` | Secrets and identifiers in the new text. | HIPAA project: block. Other: warn. |
 | review-record | L1 `PreToolUse` | Bash | `REVIEW_*` | Recognises the one plain record command and writes the review record with the hook's session id. | Block |
+| warden-confirm | L1 `UserPromptSubmit` and `PreToolUse` | the person's prompt; Bash | `APPROVAL_*` | Records the person's typed answers (`approve <code>`, `read <code>`); allows `grant_approval.py` once, only after both, from the same session, for the unchanged document. | Block |
 | pre-commit | L2 | `git commit` | `COMMIT_*` | Secrets and identifiers in added lines, approval fields vs Warden's record, tech-stack list. Warns when staged stories and FRDs do not match (`COMMIT_STORY_COVERAGE`). | Block (`COMMIT_ERROR`) |
 | pre-push | L2 | `git push` | `PUSH_*` | An independent review record for source commits. | Block (`PUSH_ERROR`) |
 
@@ -312,7 +313,7 @@ A project where the module is missing (a hook script that does not exist) makes 
 - **The guards read command text.** `python -c`, script files, text built at run time and remote commands are not seen. This is not a sandbox. Deny rules are a second layer for file tools.
 - **A secret built by a shell command at run time** (pilot 1, finding B: `python3 -c` joining string parts) is written without a tool-guard block, because the content scan sees only the command text. The pre-commit hook catches it. Phase 4 todo: a PostToolUse scan that warns after the write.
 - **A forged record or approval** is possible for a person who can write a file and commit it. The checks are guard rails for the agent. The audit trail is the events, `approved_by` and git history.
-- **Warden's two confirmations** are enforced by the skill text, not by a hook.
+- **Warden's two confirmations** are typed by the person (`approve <code>`, `read <code>`) and checked by the hooks in Claude Code (`APPROVAL_NOT_CONFIRMED`). A script file or `python -c` that writes the approval file itself is not seen; in Copilot and Cursor nothing checks the answers.
 - **Free-text PHI** (names, diagnoses in a sentence) is not seen. The semantic check is out of Phase 3.
 - **Platforms:** macOS and Linux. Windows has the Claude Code (L1) guards only, **built and tested by simulation, not run on a real machine** (ADR 0009): Git for Windows and `python3` in Git Bash are required, there are no git hooks (L2), the PowerShell tool is blocked (`PS_TOOL_UNSUPPORTED`), and `cmd /c` and `powershell -c` inside a Bash command are not read. Claude Code only (no Copilot or Cursor hooks).
 - **Rebase, amend or squash** make a review record stale. The review is done again.

@@ -48,7 +48,7 @@ The story must be ready for development, or the write gate blocks (`GATE_READY_*
 ### 2. Plan, then approve
 
 1. Run `bmad-build` on the story. It writes the plan: `_bmad-output/implementation-artifacts/spec-<slug>.md`. For a thin story, the plan reads the acceptance criteria from the FRD by FR id (the same `frd_parse.py` reading the gate uses) and names the FR ids in its Scope Summary. If it cannot read them, it stops and shows why. A technical story takes its criteria from the architecture section it names.
-2. Read the **whole plan**. Warden asks two separate questions: do you approve it, and have you read the plan itself. Answer each one on its own. "Looks good" once does not count for both.
+2. Read the **whole plan**. Warden asks two separate questions: do you approve it, and have you read the plan itself. Answer each one on its own by typing the answer Warden shows: `approve <code>`, then `read <code>`. "Looks good" does not count. The hook blocks the approval (`APPROVAL_NOT_CONFIRMED`) unless both answers are yours, from this session, for the plan as it is now.
 3. After approval `bmad-build` sets the plan to `ready-for-dev`. When coding starts (BMAD step 3) the plan becomes `in-progress`, and `bmad-build` runs the write gate check before the first code change. You can run it yourself:
 
    ```bash
