@@ -113,7 +113,7 @@ approver; Customer = the external client.
 | 3 | Corrections → Brief v2 | BA | You, in chat or your editor | An edit to an approved brief sets it back to draft. |
 | 4 | PO approves the Brief | PO | Warden (`agent-approval-grant`) | Two confirmations, version raised, hash recorded. |
 | 5 | Client-facing Brief summary | AI | Not built yet (optional, later) | — |
-| 6-7 | Share the summary; customer acknowledges | BA/PO, Customer | Outside Claude | Not checked. The PRD needs only the internal approval (step 4). |
+| 6-7 | Share the summary; customer acknowledges | BA/PO, Customer | Outside Claude | Not checked. The PRD needs only the internal approval (step 4). Record the acknowledgement in `customer-ack.md` next to the brief (below). |
 | 8 | PRD (scope, features, NFRs) | AI | John (`bmad-agent-pm`, menu PRD → `bmad-prd`) | Sentry checks the brief first. Each feature gets an id `F-001`…, each NFR `NFR-001`… with "Applies to". |
 | 9 | Review the PRD | AI | `bmad-prd` Validate (writes `review-rubric.md`) | Runs at Finalize. |
 | 10 | Corrections → PRD v2 | BA | You | An edit to an approved PRD sets it back to draft. |
@@ -126,6 +126,21 @@ approver; Customer = the external client.
 | 17 | PO approves the FRD; disagreements go to the PO | PO | Warden | Iris lists findings you disputed under "For the Product Owner". |
 | 18 | Approved FRDs to ADO as stories | BA/Tooling | Outside Claude. For development in BMAD: Sloane (`experion-story-slicer`) writes thin stories | Sentry checks the architecture and each FRD; every story carries `feature: F-<nnn>` and its FR ids. A script checks that every FR is in one story. The sync to ADO or Jira is outside Claude and not built yet. |
 | 19 | Hand-off to delivery | PO | — | The ready-for-dev gate blocks any story whose FRD is not approved or has open items. |
+
+**Customer acknowledgement (steps 6-7), optional.** Write it in a file next to the brief, not in the brief: the
+brief is approved, and any change to it makes the approval stale. Nothing checks this file; it is for the record.
+
+```markdown
+---
+customer_ack:
+  date: 2026-12-02
+  by: <name and role at the customer>
+  brief_version: 2
+  link: <the email or ticket where they acknowledged it>
+---
+```
+
+Save it as `customer-ack.md` in the brief's folder and commit it.
 
 **Change requests.** A change after approval goes back to the draft step (3, 10 or 16). Change the
 document in chat; the workflow sets it to draft and Sentry blocks the next step until Warden approves

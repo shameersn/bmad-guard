@@ -57,7 +57,7 @@ Outside Claude by design. Only step 6–7 gets a small change (D5). Step 5 stays
 - **D2. Change control for an approved FRD reopened mid-build.** The PO decides. Stories that point to the reopened FRD are blocked again. The write gate already does this on the next source write (`GATE_READY_FRD_UNAPPROVED`, `write_gate.py` lines 17–22). The plan in progress must be approved again after the FRD is approved again. Code stays on its branch.
 - **D3. Architecture.** A walkthrough and a checklist in `ba-pm.md` now: approve the architecture, then the tech-stack list. Decide on a reviewer agent after the pilot.
 - **D4. Release.** A hand-off section only. Guarded BMAD stops at the merged pull request. After that, Experion's normal release process applies; the tech lead or release manager signs off. No release guards.
-- **D5. Customer acknowledgement.** An optional `customer_ack` field in the brief (date, who, link). For information only; no gate reads it.
+- **D5. Customer acknowledgement.** An optional `customer_ack` block (date, who, brief version, link). For information only; no gate reads it. **Changed while building (2026-11-30):** it goes in `customer-ack.md` next to the brief, not in the brief, because a change to an approved brief makes its approval stale (`COMMIT_APPROVAL_STALE`).
 - **D6. Pre-push gap.** Code written before the FRD was reopened can still be pushed. Document this only. Add a pre-push check in Phase 4 if the pilot shows it is needed.
 - **D7. Token rules (D1).**
   - Two separate prompts, one per confirmation.
@@ -92,7 +92,7 @@ Effort: XS under 1 hour, S under 1 day, M 2–3 days. Value: H high, M medium, L
 | 8 | **Release hand-off (D4):** a short section in `architecture.md` and `developer.md` | XS | M | `GUARD-3: say where Guarded BMAD hands over to release` | It names the stop point (merged PR) and the approver after it |
 | 9 | **Architect walkthrough (D3)** in `ba-pm.md`: run the architecture workflow, check it with a checklist, approve it with Warden, then the tech-stack list; what `ARCH_UNAPPROVED` means | S | M | `GUARD-3: add the architect walkthrough and checklist` | An architect can follow it without other docs |
 | 10 | **Copilot and Cursor risk box** in `guides/README.md` and `developer.md`: what is not guarded (no L1, no prompt check, no write gate) and what still holds (git hooks, review record) | XS | M | `GUARD-3: state the risk for Copilot and Cursor users` | The risk is on the first page a reader opens |
-| 11 | **`customer_ack` (D5):** the optional field in the brief template, and steps 6–7 in `ba-pm.md` | XS | L | `GUARD-3: add an optional customer acknowledgement field` | The template has it; `ba-pm.md` says it is information only |
+| 11 | **`customer_ack` (D5):** the optional `customer-ack.md` next to the brief, and steps 6–7 in `ba-pm.md` | XS | L | `GUARD-3: add an optional customer acknowledgement record` | `ba-pm.md` shows the file and says it is information only |
 | 12 | **Dates (D9):** the Phase 2 `TBD` items and the Gate 3 todos | XS | M | `GUARD-3: set dates on Phase 2 and Gate 3 todos` | No `TBD` date left; Shameer checks them |
 
 ### P2, by 2026-12-22 (Gate 3; already in `phase-3.md`)
