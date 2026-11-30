@@ -18,6 +18,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.fake_home import isolated_env
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "module/skills/agent-project-logger/scripts"
 spec = importlib.util.spec_from_file_location("log_action", SCRIPTS / "log_action.py")
@@ -25,7 +27,8 @@ la = importlib.util.module_from_spec(spec)
 sys.modules["log_action"] = la
 spec.loader.exec_module(la)
 
-NO_COLLECTOR = {k: v for k, v in os.environ.items() if not k.startswith("BMAD_GUARD_")}
+# No collector settings and a fake HOME, so the key file of a real user on the test machine is not read (ADR 0007).
+NO_COLLECTOR = isolated_env()
 
 
 def git(cwd: Path, *args: str) -> str:
