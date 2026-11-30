@@ -446,6 +446,8 @@ Also answer:
 3. Which message was hardest to read? Quote the rule id.
 4. Did any guard fail to run, or did Claude Code show a hook error?
 
+These answers feed the pilot success criteria (S1, S2 and S7 in `docs/plans/phase-3.md`, "Pilot success criteria").
+
 ## What to send back
 
 To the pilot log, `docs/reports/pilot-log.md` (this is the first pilot entry; Shameer creates the file with it):

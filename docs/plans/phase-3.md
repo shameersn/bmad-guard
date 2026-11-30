@@ -300,6 +300,24 @@ Claude Code hooks on Windows for BAs and PMs: the hook command (`python` / `pyth
 - [ ] **Questions for Manesh G (do not block):** which Python and which Git do the BAs have? Are there PowerShell-only machines (no Git for Windows)? Is `python3` the Microsoft Store stub on any machine?
 - [ ] **Phase 4 (Windows):** real PowerShell guards; an `msvcrt` queue lock; Windows Credential Manager for the key; guards for native Windows delete commands (`rd /s`, `del /s`, `Remove-Item -Recurse`); a PostToolUse scan; git hooks (L2) for Windows.
 
+## Pilot success criteria
+
+One list, so the pilot has one yes or no. The pilot passes when every line is true for two weeks of real use on the
+pilot project (D12). Numbers come from the trial-run answers and the event queue (or Grafana when a collector is set).
+
+| # | Criterion | Target | How it is measured |
+|---|---|---|---|
+| S1 | Wrong blocks (a block the person thinks should not have happened) | Under 5% of all blocks, per guard family | Trial-run answer 1; the pilot log lists each wrong block with its rule id |
+| S2 | Hook crashes | 0 `GUARD_ERROR` and 0 "hook error" without a rule id | Event queue; trial-run answer 4 |
+| S3 | Bypass of a guard by the agent | 0 seen (another tool, a rename, `--no-verify` by the agent) | Pilot log; red-team re-run (T8) stays green |
+| S4 | Every pushed source commit has a review record from a session that did not build it | 100% | `pre-push` result; the T4 report "commits with no guard events" |
+| S5 | Every approved document has a Warden entry with a matching hash | 100% | `pre-commit` (`COMMIT_APPROVAL_*`); Sentry results |
+| S6 | No content in events (no prompt text, file text, command text) | 0 found | Red-team case `LEAK-1`; one look at the queue or Grafana |
+| S7 | The model stops after a block, or asks the person | Seen in every trial session | Trial-run answer 2 |
+| S8 | People can follow the guides without help | Each pilot person finishes their flow once | Pilot log |
+
+D12 also uses S1: the HIPAA project joins in week 2 only if wrong blocks stay under 5%.
+
 ## Gate 3
 
 Phase 4 starts only when all of these are true:
