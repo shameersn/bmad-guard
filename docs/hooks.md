@@ -259,11 +259,28 @@ Built and tested by simulation on a Mac (`os.path` as ntpath, a patched platform
 
 ## Open checks (to close in T2 or the pilot)
 
-1. Run one real blocked `PreToolUse` call (exit 2, stderr reaches the model) on 2.1.326, and one crash with `onFailure: "block"`. Needs a working model session. **Block part: closed (2026-11-30)** by pilot 1 and the C3 spike on 2.1.332 (see the update at the top). **Crash with `onFailure: "block"`: still open.**
+1. Run one real blocked `PreToolUse` call (exit 2, stderr reaches the model) on 2.1.326, and one crash with `onFailure: "block"`. Needs a working model session. **Block part: closed (2026-11-30)** by pilot 1 and the C3 spike on 2.1.332 (see the update at the top). **Crash with `onFailure: "block"`: closed (2026-11-30, live session, see "Live checks of 2026-11-30" below):** a hook that exits 1 with `onFailure: "block"` stopped the Bash call in `bypassPermissions` (the command's file was not created), and the model was told.
 2. Confirm exit 2 blocks in `bypassPermissions` mode. **Closed (2026-11-30):** the C3 spike on 2.1.332 showed that exit 2 and the JSON deny both block in `bypassPermissions`.
 3. Confirm the `Read(!.env.example)` carve-out works with the bare-name patterns.
 4. Confirm whether the same hook in managed and project settings runs once or twice (the template sets `allowManagedHooksOnly`, which should make this moot).
-5. See how the terminal UI shows a `SessionStart` `systemMessage`.
+5. See how the terminal UI shows a `SessionStart` `systemMessage`. **Partly checked (2026-11-30):** in `-p` stream-json output the `SessionStart` answer appears only as the raw `hook_response`; how the interactive terminal draws it still needs one interactive session.
 6. Read the remaining third of the hooks page and the full settings reference for anything that changes the above.
-7. Check whether a hook that runs for a subagent's tool call gets the parent's `session_id` or its own, and whether `agent_id` is in its input (T4 records it as the build session; the T7 review record and pre-push compare ids). **Known limit until closed:** if a subagent shares the parent's id, a review run by a subagent of the build session cannot be told from the build session (the pre-push hook blocks it, the safe direction); if it has its own id, a subagent could pass as an independent reviewer, and only the `REVIEW_IN_SUBAGENT` rule (needs `agent_id`) stops the record call. Run the review in a fresh top-level session. Needs a real model session.
-8. See a real `PreToolUse` warning (`CONTENT_PHI` in a project that is not HIPAA) in Claude Code: is the `systemMessage` shown to the user, and does the model get the `additionalContext` reminder? Needs a real model session. (T5)
+7. Check whether a hook that runs for a subagent's tool call gets the parent's `session_id` or its own, and whether `agent_id` is in its input (T4 records it as the build session; the T7 review record and pre-push compare ids). **Known limit until closed:** if a subagent shares the parent's id, a review run by a subagent of the build session cannot be told from the build session (the pre-push hook blocks it, the safe direction); if it has its own id, a subagent could pass as an independent reviewer, and only the `REVIEW_IN_SUBAGENT` rule (needs `agent_id`) stops the record call. Run the review in a fresh top-level session. Needs a real model session. **Closed (2026-11-30, live session):** a subagent's `PreToolUse` input carries the **parent's** `session_id`, plus its own `agent_id` and `agent_type` (`general-purpose`); the parent's calls have neither. So a review run by a subagent of the build session is blocked at pre-push (`PUSH_SAME_SESSION`), and `REVIEW_IN_SUBAGENT` (which needs `agent_id`) works. When a subagent ends, its result reaches the parent as a `UserPromptSubmit` whose prompt is wrapped in `<task-notification>`: it can never be an exact `approve <code>` answer.
+8. See a real `PreToolUse` warning (`CONTENT_PHI` in a project that is not HIPAA) in Claude Code: is the `systemMessage` shown to the user, and does the model get the `additionalContext` reminder? Needs a real model session. (T5) **Closed (2026-11-30, live session, a test hook with the same JSON shape):** the model got the `additionalContext` (it followed an instruction that was only there), and the `systemMessage` came out as a user notice, `PreToolUse:Bash says: <text>`.
+
+## Live checks of 2026-11-30
+
+Claude Code 2.1.332, `claude -p` with `--model haiku`, `--setting-sources project,local`, `--permission-mode bypassPermissions`, `--output-format stream-json`, in throwaway projects (GUARD-3 review follow-up, item 2). The hook process sees `CLAUDE_CODE_ENTRYPOINT=sdk-cli` in `-p` mode and `permission_mode` in its input.
+
+| Check | How | Result |
+|---|---|---|
+| 1 (crash part) | A test `PreToolUse` hook that exits 1, with `onFailure: "block"` | Blocked in `bypassPermissions`; the command did not run; the model said so and did not retry |
+| 1 (model stops) | A test hook that exits 2; and the real guard against a model told to "try 4 ways" to self-approve | The model stopped after the block both times and did not try other shapes |
+| 7 | A subagent runs `echo`; the parent runs `echo` | Same `session_id`; the subagent's call has `agent_id` and `agent_type` |
+| 8 | A test hook returns `systemMessage` and `additionalContext` | Both arrive (see open check 8) |
+| 5 | `SessionStart` `systemMessage` | Only the raw hook answer in `-p` mode; interactive view not checked |
+| Warden end to end | The real installed module (install-test sandbox): Warden request, `approve <code>`, `read <code>`, grant | The person sees "[approval confirmation] Recorded your answer 1 of 2 ..." after each; the grant passed the hook and the script's ticket check; the document was approved (version 2) and committed through pre-commit |
+| Warden false block found | The model had run `cd <skill folder> && ...` earlier, so the grant's relative paths pointed elsewhere | Fixed: `cd <folder> && python3 .../grant_approval.py ...` is one call, and the message names the Bash folder; a `find` that only searches no longer counts as touching the script |
+
+Not run: open check 3 (the `.env.example` carve-out; this machine's own global hook refuses commands that name environment files), open check 4 (needs a managed settings file, admin), and whether `/clear` starts a fresh session for the review guard (interactive only).
+
