@@ -52,7 +52,8 @@ MARKER = "Zqxmarker7731"  # unique text that must never appear in a message or a
 
 
 def clean_env(home: Path) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "BMAD_GUARD_", "CLAUDE_PROJECT_DIR"))}
+    # CLAUDE: also CLAUDECODE, so Warden's script runs as in a person's terminal (no ticket needed).
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "BMAD_GUARD_", "CLAUDE"))}
     env.update(HOME=str(home), GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
     return env
 

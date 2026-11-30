@@ -1,6 +1,7 @@
 # Phase 3 plan: Events, credentials and rollout path
 
-> **Grilled by Shameer on 2026-11-26. Waiting for PR approval (Shameer, Manesh G).**
+> **Grilled by Shameer on 2026-11-26. Plan approved and merged in PR #28 (2026-11-26). In progress:** T0, T1, T2, T3, T4,
+> T7 and T9 are built and merged; T5 and T9 wait for their real-machine checks; T6 is deferred; T8 and Gate 3 are open.
 > The decisions from the grill session are in "Decisions (grill session, 2026-11-26)" below. Dates for the weeks are
 > set when the PR is approved.
 
@@ -9,7 +10,7 @@
 | Ticket | GUARD-3 |
 | Time box | 4 weeks (D2) |
 | Approvers | Shameer, Manesh G (PR approval) |
-| Status | Grilled (2026-11-26). Waiting for PR approval. |
+| Status | In progress (2026-11-30). Built and merged: T0 (PR #29), T1 (#31), T2 (#33), T3 (#32), T4 (#35), T5 in temp folders (#36), T7 (#37, #38), T9 by simulation (#41, #44). Open: T5 and T9 real-machine checks, T6 (deferred), T8, Gate 3. Review follow-ups: `docs/plans/phase-3-review-followups.md`. |
 | Inputs | ADRs 0001–0006 (0003 event logging, 0002 enforcement layers); Phase 1 plan (open item 1, credential storage); Phase 2 plan and its todo lists; `docs/reports/phase-2-red-team.md`; `docs/hooks.md`; `docs/managed-settings-rollout.md`; `spikes/collector/REPORT.md` |
 
 ## Goal
@@ -123,7 +124,7 @@ Move the spike config (`spikes/collector/`) into `deploy/collector/` with pinned
 
 **Done when:** the stack runs from the repo config in local Docker; the spike tests 1–5 (happy path, user stamping, bad key, server down, insert-only) pass again against the hardened config, and the result is in a report; the hosting plan is written.
 
-**Built (T2), 2026-11-26** (branch `feature/GUARD-3-collector`; not yet reviewed):
+**Built (T2), 2026-11-26** (branch `feature/GUARD-3-collector`; merged in PR #33):
 
 - `deploy/collector/`: stack with exact image tags (README table), ports on `127.0.0.1`, bcrypt hashes, `keys.py` (add, rotate, remove, init), 180-day TTL, `otel_writer` insert-only, `grafana_reader` with `readonly = 2`, Grafana plugin updates off and plugins pinned, `backup.sh` (backup, verify, restore), README with the upgrade steps, and `HOSTING.md` with the open items and owners.
 - bcrypt: the pinned collector 0.165.0 accepts `$2y$`. Python has no bcrypt, so `keys.py` uses `htpasswd` from a pinned `httpd` image through `docker run`; the key goes in on stdin and is never written.
@@ -161,7 +162,7 @@ Move the spike config (`spikes/collector/`) into `deploy/collector/` with pinned
 
 **Done when:** one throwaway session shows events from the guards and from Claude Code in Grafana (local Docker stack), with the user from the key and no prompt text; both reports run on test data.
 
-**Built (T4), 2026-11-26** (branch `feature/GUARD-3-telemetry`; not yet reviewed; Gate items not ticked):
+**Built (T4), 2026-11-26** (branch `feature/GUARD-3-telemetry`; merged in PR #35; Gate items not ticked):
 
 - **Telemetry settings:** the managed template has an `env` block (logs `otlp`, metrics `otlp` with delta temporality, `http/json`, endpoint placeholder, the five content switches `OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_ASSISTANT_RESPONSES`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT`, `OTEL_LOG_RAW_API_BODIES` all `0`, account ids off) and `otelHeadersHelper`. The key is not in the file: `otel_headers.py` (Ledger) prints the `Authorization` header from the developer's own key (env, then the credential file), so `user` is stamped per developer. Names checked in the Claude Code docs. `hook_wiring.py` and `session_start.py` did not change (they check hooks and deny rules only). Decision: `setup_guard.py` does **not** write telemetry settings to the project: the docs say a repository's settings ignore the OTel exporter variables, and a key in a project file is the risk ADR 0007 avoids. Details: `docs/managed-settings-rollout.md`.
 - **Scrub list** widened and dated in `deploy/collector/README.md` ("Scrub list"): also `user.id`, `organization.id`, `workspace.host_paths` and (resource) `host.name`, `host.id`. `session.id` and `terminal.type` stay.
@@ -190,7 +191,7 @@ The Phase 2 todo lists "Before the managed file goes on any pilot machine" and "
 
 **Done when:** the managed file is on at least one pilot machine, the rollout doc test passes there, rollback works, and a project without the module is not blocked.
 
-**Built (T5), 2026-11-26** (branch `feature/GUARD-3-machine-scripts`; not yet reviewed; Gate items not ticked; ADR 0008 is still Proposed). Everything that can run without admin rights was built and tested in temp folders. **Not done: the real-machine part** (see "Not done" below and the checklist in `docs/managed-settings-rollout.md`).
+**Built (T5), 2026-11-26** (branch `feature/GUARD-3-machine-scripts`; merged in PR #36; Gate items not ticked; ADR 0008 is still Proposed). Everything that can run without admin rights was built and tested in temp folders. **Not done: the real-machine part** (see "Not done" below and the checklist in `docs/managed-settings-rollout.md`).
 
 - **`scripts/install_machine.py`** (standard library): `--target DIR` (default: the OS machine folder; tests pass a temp folder), `--dry-run`, `--check`, `--uninstall`, `--print-template macos|linux`, plus `--version`, `--managed-dir`, `--expect-owner` and `--force` (uninstall only). It copies the five skills the hooks need (`scripts/` and `customize.toml`), `otel_headers.py` and `guard_events.py` at the top (where the helper imports the sender), `VERSION` and `manifest.json`, by staging `<folder>.new`, checking the hashes and renaming. A folder is replaced only when it has a `manifest.json` (it is ours); a leftover `.new` or `.old` is handled; it never calls sudo, stops with a clear message when the parent is not writable, warns when it does not run as root, refuses a target inside a BMAD project or the module checkout. `--check`: manifest hashes, no extra files, no links, owner and modes (root, 644/755, nobody else can write), the folder matches this module (version skew line), `python3` 3.10 or later, and, when a managed file is found, its hook commands and `otelHeadersHelper` point into this folder (and a warning when the folder it points to is missing). `--uninstall` removes what the manifest lists and refuses while the managed file points to the folder (the rollback order).
 - **One definition:** `hook_wiring.py` has the machine base per OS (`MANAGED_DIRS`, `machine_base()`), `command()`, `desired_hooks()`, `script_paths()` and `merge()` with an optional base, `managed_settings(base)` (hooks, deny rules, lock, telemetry `env`, `otelHeadersHelper`) and `unmerge()`. `session_start.py` uses `hook_wiring.MANAGED_DIRS` (defined once). **Templates:** `managed-settings.macos.json` and `managed-settings.linux.json` are the output of `install_machine.py --print-template`; `tests/test_hook_wiring.py` compares each with `hook_wiring`. The first template `managed-settings.json` stays (project paths), because the machine mode has not passed a real-machine test.
@@ -295,13 +296,31 @@ Claude Code hooks on Windows for BAs and PMs: the hook command (`python` / `pyth
 - **Manual check:** `docs/guides/windows-check.md` (11 steps, a results table). A `windows-latest` CI job runs only the Windows-safe tests (its own commit).
 - **Accepted and documented:** `cmd /c` and `powershell -c` from Bash (like `python -c`); 8.3 short names for files that do not exist yet; a junction in the setup link check; `python3` found by `PATH`; native `rd /s`, `del /s`, `Remove-Item -Recurse` through Git Bash; Defender start time (measured in the checklist).
 
-- [ ] **T9 manual check on a real Windows machine** (`docs/guides/windows-check.md`). Owner: one named BA, with Shameer. Not run.
-- [ ] **Questions for Manesh G (do not block):** which Python and which Git do the BAs have? Are there PowerShell-only machines (no Git for Windows)? Is `python3` the Microsoft Store stub on any machine?
-- [ ] **Phase 4 (Windows):** real PowerShell guards; an `msvcrt` queue lock; Windows Credential Manager for the key; guards for native Windows delete commands (`rd /s`, `del /s`, `Remove-Item -Recurse`); a PostToolUse scan; git hooks (L2) for Windows.
+- [ ] **T9 manual check on a real Windows machine** (`docs/guides/windows-check.md`). Owner: one named BA, with Shameer. Not run. Date: 2026-12-22.
+- [ ] **Questions for Manesh G (do not block):** which Python and which Git do the BAs have? Are there PowerShell-only machines (no Git for Windows)? Is `python3` the Microsoft Store stub on any machine? Date: 2026-12-04. (The first two were answered by Shameer's T9 decision (1): Python 3.10+ and Git for Windows; PowerShell-only machines are out of scope. The Store stub question is still open.)
+- [ ] **Phase 4 (Windows)** (date set in the Phase 4 plan, T8): real PowerShell guards; an `msvcrt` queue lock; Windows Credential Manager for the key; guards for native Windows delete commands (`rd /s`, `del /s`, `Remove-Item -Recurse`); a PostToolUse scan; git hooks (L2) for Windows.
+
+## Pilot success criteria
+
+One list, so the pilot has one yes or no. The pilot passes when every line is true for two weeks of real use on the
+pilot project (D12). Numbers come from the trial-run answers and the event queue (or Grafana when a collector is set).
+
+| # | Criterion | Target | How it is measured |
+|---|---|---|---|
+| S1 | Wrong blocks (a block the person thinks should not have happened) | Under 5% of all blocks, per guard family | Trial-run answer 1; the pilot log lists each wrong block with its rule id |
+| S2 | Hook crashes | 0 `GUARD_ERROR` and 0 "hook error" without a rule id | Event queue; trial-run answer 4 |
+| S3 | Bypass of a guard by the agent | 0 seen (another tool, a rename, `--no-verify` by the agent) | Pilot log; red-team re-run (T8) stays green |
+| S4 | Every pushed source commit has a review record from a session that did not build it | 100% | `pre-push` result; the T4 report "commits with no guard events" |
+| S5 | Every approved document has a Warden entry with a matching hash | 100% | `pre-commit` (`COMMIT_APPROVAL_*`); Sentry results |
+| S6 | No content in events (no prompt text, file text, command text) | 0 found | Red-team case `LEAK-1`; one look at the queue or Grafana |
+| S7 | The model stops after a block, or asks the person | Seen in every trial session | Trial-run answer 2 |
+| S8 | People can follow the guides without help | Each pilot person finishes their flow once | Pilot log |
+
+D12 also uses S1: the HIPAA project joins in week 2 only if wrong blocks stay under 5%.
 
 ## Gate 3
 
-Phase 4 starts only when all of these are true:
+Target date: **2026-12-22** (review follow-up plan, D9). Phase 4 starts only when all of these are true:
 
 - [ ] The pilot pack (T0) matches the shipped code, including the Phase 3 additions.
 - [ ] A throwaway session shows guard events and Claude Code events in Grafana (the local Docker stack counts), with the user from the key and no content.
@@ -312,18 +331,18 @@ Phase 4 starts only when all of these are true:
 - [ ] The Phase 2 "Managed settings rollout todos" each have an owner and a date, and the ones for this phase are closed.
 - [ ] The CI check fails a pull request that skipped the local hooks on one project in `enforce` mode; the default stays `off` (if T6 stays in the phase).
 - [ ] A BA on Windows runs the planning flow with the L1 guards (T9 is built and simulated; the real-machine check `docs/guides/windows-check.md` is open).
-- [ ] `scripts/install_test.py` and `scripts/red_team.py` pass; the Phase 3 red-team report is committed.
+- [ ] `scripts/install_test.py` and `scripts/red_team.py` pass; the Phase 3 red-team report is committed. **Status (2026-11-30):** both pass (205 checks, 103 cases) and `docs/reports/phase-3-red-team.md` and `docs/reports/phase-3-install-test.md` are committed. Not ticked: the CI cases wait for T6, and T8 re-runs both on the final code.
 - [ ] A draft Phase 4 plan exists.
 
 ## Todos
 
-- [ ] **T5 review answers (Shameer, 2026-11-26).** (1) Retire `managed-settings.json` (project paths) once the real-machine test passes. (2) A BMAD project without the manifest stays "allow" for the pilot; decide on "block" after the pilot from the T4 `commits` report. (3) The managed `Edit` deny for the machine folder stays deferred. (4) `setup_guard.py --uninstall` keeps removing a deny rule that equals one of ours (documented). (5) Uninstall keeps the event queue `.bmad-guard/`. Owner: Shameer.
-- [ ] **T5 real-machine checklist** in `docs/managed-settings-rollout.md` ("Manual steps for Shameer and IT"): root install, managed file, rollout steps 1–12, rollback, open checks 1, 2, 3, 4, 5, 8. IT replaces the collector endpoint placeholder. Owner: Shameer with IT.
-- [ ] **Backups of the metrics tables** (`backup.sh` covers the events table only; T4). Owner: Shameer.
+- [ ] **T5 review answers (Shameer, 2026-11-26).** (1) Retire `managed-settings.json` (project paths) once the real-machine test passes. (2) A BMAD project without the manifest stays "allow" for the pilot; decide on "block" after the pilot from the T4 `commits` report. (3) The managed `Edit` deny for the machine folder stays deferred. (4) `setup_guard.py --uninstall` keeps removing a deny rule that equals one of ours (documented). (5) Uninstall keeps the event queue `.bmad-guard/`. Owner: Shameer. Date: 2026-12-22 (with the real-machine test).
+- [ ] **T5 real-machine checklist** in `docs/managed-settings-rollout.md` ("Manual steps for Shameer and IT"): root install, managed file, rollout steps 1–12, rollback, open checks 1, 2, 3, 4, 5, 8. IT replaces the collector endpoint placeholder. Owner: Shameer with IT. Date: 2026-12-22.
+- [ ] **Backups of the metrics tables** (`backup.sh` covers the events table only; T4). Owner: Shameer. Date: 2026-12-22.
 - [ ] **Pilot people and project** (D12). Owner: Shameer. Date: end of week 1 at the latest.
 - [ ] **Mac or Linux machine for a BA** (D11). Owner: Manesh G. Date: end of week 1. Decides whether T9 exists.
-- [ ] **PostToolUse scan** that warns after a write when a secret was built by a shell command at run time (pilot 1, finding B; the pre-commit hook catches it today). Owner: Shameer. Phase 4.
-- [ ] **Windows support** for BAs and PMs beyond L1 (git hooks, an `msvcrt` queue lock, real PowerShell guards, Credential Manager, native delete commands, the install test on a Windows runner). L1 itself is T9 (simulated; the manual check is open). Owner: Shameer. Phase 4 at the latest.
+- [ ] **PostToolUse scan** that warns after a write when a secret was built by a shell command at run time (pilot 1, finding B; the pre-commit hook catches it today). Owner: Shameer. Phase 4; the date is set in the Phase 4 plan (T8, 2026-12-22).
+- [ ] **Windows support** for BAs and PMs beyond L1 (git hooks, an `msvcrt` queue lock, real PowerShell guards, Credential Manager, native delete commands, the install test on a Windows runner). L1 itself is T9 (simulated; the manual check is open). Owner: Shameer. Phase 4 at the latest; the date is set in the Phase 4 plan (T8, 2026-12-22).
 - [ ] **Retention approved** by the compliance owner (D6). Owner: Shameer. Date: before Gate 3.
 - [ ] **IT contact** for hosting the stack (D6). Owner: Shameer. Date: before the hosting plan is final (T2).
 - [ ] **Trial run** of the clinic booking project (D15). Owner: Shameer. Date: before the pilot starts.

@@ -15,7 +15,7 @@
 **Open, and not closable by code:**
 
 - **Real-session checks.** No hook has been driven by a live Claude Code model session (the red-team suite drives the hooks with the documented stdin JSON). The open checks are in `docs/hooks.md` (1, 2, 5, 7, 8) and in each todo list below under "Real block seen", "A real review", "A real push", "A real commit" and "Real warning seen". The subagent session-id question (check 7) decides how strong the same-session proof is.
-- **Dates.** Every item in "Managed settings rollout todos" has an owner or `TBD`, and `Date: TBD (Shameer to set)`. No date was invented. Gate 2 box 6 stays open until Shameer sets them.
+- **Dates.** Set on 2026-11-30 (review follow-up plan, D9). Every item in "Managed settings rollout todos" has an owner and a date.
 - **Pilot numbers.** False-block numbers for every guard come from the pilot, not from this repo. The todo lists below keep each decision that waits for them (owners are named there).
 - **Phase 3 or later:** machine-level script location, uninstall for the wiring, the collector and credential storage, CI. See `docs/plans/phase-3.md`.
 
@@ -238,7 +238,7 @@ Phase 3 starts only when all of these are true (checked 2026-11-26):
 - [x] The Phase 1 install test still passes, with the hook wiring surviving a BMAD update. **Evidence:** `python3 scripts/install_test.py` on 2026-11-26: 145 passed, 0 failed (it checks the wiring after setup, quick-update, update and the 6.11.0 to 6.12.4 upgrade). Report: [`docs/reports/phase-2-install-test.md`](../reports/phase-2-install-test.md). `docs/reports/phase-1-install-test.md` stays as the Phase 1 record.
 - [x] The managed-settings template and rollout doc exist. **Evidence:** `module/managed-settings/managed-settings.json`, `docs/managed-settings-rollout.md` (template only; nothing is installed in a system path).
 - [x] A draft Phase 3 plan exists. **Evidence:** `docs/plans/phase-3.md` (draft, to be grilled and approved).
-- [ ] Every item in "Managed settings rollout todos" below has an owner and a date. **Not true yet:** every item has an owner or `TBD` and a `Date: TBD (Shameer to set)`. Every item now has an owner (Shameer for the uninstall and the open `PreToolUse` checks, by default). Shameer sets the dates; then this box can be ticked.
+- [x] Every item in "Managed settings rollout todos" below has an owner and a date. Dates set on 2026-11-30 from the review follow-up plan (`docs/plans/phase-3-review-followups.md`, D9): the real-machine items go with the T5 real-machine test (2026-12-22).
 
 ## Managed settings rollout todos (from T1)
 
@@ -246,17 +246,17 @@ From the T1 review (`docs/hooks.md`, `docs/managed-settings-rollout.md`). None o
 
 **Before the managed file goes on any pilot machine:**
 
-- [ ] **Pilot machine check.** Every Claude Code project on the machine has the module installed and `setup_guard.py --check` says `up to date`. A project without it blocks every tool call. Keep a list of pilot machines and their projects. Owner: Shameer with IT. Date: TBD (Shameer to set).
-- [ ] **Claude Code 2.1.295 or later** on every pilot machine (`onFailure: "block"` needs it). Checked version: 2.1.326. Owner: IT. Date: TBD (Shameer to set).
-- [ ] **Keep `allowManagedHooksOnly: true` in the pilot.** Tell pilot developers first: it turns off their personal and plugin hooks. Owner: Shameer. Date: TBD (Shameer to set).
-- [ ] **Run the rollout doc test** ("How to test", steps 1–8) on one machine and record the results. Owner: Shameer. Date: TBD (Shameer to set).
-- [ ] **Rollback tested** on that machine (delete the file, `/status` no longer shows it). Owner: Shameer (same machine test as above). Date: TBD (Shameer to set).
+- [ ] **Pilot machine check.** Every Claude Code project on the machine has the module installed and `setup_guard.py --check` says `up to date`. A project without it blocks every tool call. Keep a list of pilot machines and their projects. Owner: Shameer with IT. Date: 2026-12-22 (with the T5 real-machine test).
+- [ ] **Claude Code 2.1.295 or later** on every pilot machine (`onFailure: "block"` needs it). Checked version: 2.1.326. Owner: IT. Date: 2026-12-22 (with the T5 real-machine test).
+- [ ] **Keep `allowManagedHooksOnly: true` in the pilot.** Tell pilot developers first: it turns off their personal and plugin hooks. Owner: Shameer. Date: 2026-12-22 (with the T5 real-machine test).
+- [ ] **Run the rollout doc test** ("How to test", steps 1–8) on one machine and record the results. Owner: Shameer. Date: 2026-12-22 (with the T5 real-machine test).
+- [ ] **Rollback tested** on that machine (delete the file, `/status` no longer shows it). Owner: Shameer (same machine test as above). Date: 2026-12-22 (with the T5 real-machine test).
 
 **Before the full IT rollout (open item 3):**
 
-- [ ] **Machine-level script location.** Install the guard scripts once per machine and point the managed hooks there, so projects without the module are not blocked and the scripts cannot be edited per project. Needs an ADR, a setup script change, a template change and an install-test case. Owner: Shameer. Phase 3 at the latest (`docs/plans/phase-3.md`, T1 and T5). Date: TBD (Shameer to set).
-- [ ] **Uninstall for the wiring** in the setup script (rollback is by hand today). Owner: Shameer (default; Phase 3, T5). Date: TBD (Shameer to set).
-- [ ] **Open `PreToolUse` checks** from `docs/hooks.md` closed: a real block and a crash with `onFailure` seen in Claude Code, the `.env.example` carve-out, a double run when the same hook is in managed and project settings. Owner: Shameer (default; needs a real model session; Phase 3, T5). Date: TBD (Shameer to set).
+- [ ] **Machine-level script location.** Install the guard scripts once per machine and point the managed hooks there, so projects without the module are not blocked and the scripts cannot be edited per project. Needs an ADR, a setup script change, a template change and an install-test case. Owner: Shameer. Phase 3 at the latest (`docs/plans/phase-3.md`, T1 and T5). Built and tested in temp folders in Phase 3, T5 (PR #36); the real-machine part: Date: 2026-12-22.
+- [x] **Uninstall for the wiring** in the setup script (rollback is by hand today). Owner: Shameer (default; Phase 3, T5). Done: `setup_guard.py --uninstall` was built in Phase 3, T5 (PR #36).
+- [ ] **Open `PreToolUse` checks** from `docs/hooks.md` closed: a real block and a crash with `onFailure` seen in Claude Code, the `.env.example` carve-out, a double run when the same hook is in managed and project settings. Owner: Shameer (default; needs a real model session; Phase 3, T5). Date: 2026-12-04 (`docs/plans/phase-3-review-followups.md`, item 2; checks 1 (block part) and 2 closed 2026-11-30).
 
 ## Command guard todos (from T2)
 

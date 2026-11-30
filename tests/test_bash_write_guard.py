@@ -15,7 +15,7 @@ import os
 import unittest
 from unittest import mock
 
-from tests.guard_harness import GuardTestCase, queue
+from tests.guard_harness import GuardTestCase, pt, queue
 
 bwg = importlib.import_module("bash_write_guard")
 
@@ -342,10 +342,14 @@ class WriteTests(GuardTestCase):
         self.allows(*self.warden_calls())
 
     def test_the_warden_calls_pass_every_registered_guard(self):
-        # a full dispatcher run: the command guard, the path guard and the document guards see the same call
+        # a full dispatcher run: the command guard, the path guard and the document guards see the same call. The
+        # Warden confirmation guard (approval_confirm.py) is left out: it needs the person's answers first, and has
+        # its own tests (tests/test_approval_confirm.py).
+        guards = [g for g in self.guards() if g.name != "warden-confirm"]
         for command in self.warden_calls():
             with self.subTest(command=command[:60]):
-                self.assertEqual(self.call("Bash", {"command": command})[1], [])
+                raw = json.dumps(self.payload("Bash", {"command": command}))
+                self.assertEqual(pt.run(raw, guards, root=self.project)[1], [])
 
 
 class FailClosedTests(GuardTestCase):

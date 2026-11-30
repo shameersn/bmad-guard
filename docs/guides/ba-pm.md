@@ -31,10 +31,17 @@
 
 Warden runs at the end of the brief, PRD, FRD and architecture workflows. Approval is the manual step: the PO (or the person accountable) answers Warden's questions. Nothing else needs to be signed outside Claude. Warden asks:
 
-1. "Do you approve the document?" (after you read the review report).
-2. "Please confirm you have read the whole document itself, not only the summary."
+1. "Do you approve the document?" (after you read the review report). If yes, you type `approve <code>`.
+2. "Please confirm you have read the whole document itself, not only the summary." If yes, you type `read <code>`.
 
-Answer each question on its own, with a clear yes. Silence, "ok" to something else, or "looks fine" is not approval. A "no" keeps the document in draft.
+Warden shows the code (six letters and digits, new for each approval). Type each answer **yourself**, as the whole
+message, one after the other. After each one a line from the guard confirms what it recorded:
+`[approval confirmation] Recorded your answer 1 of 2 (approve) for <document>`. Check that the document name is the one
+you mean. A plain "yes", "ok" or "looks fine" is not recorded, and a "no" keeps the document in draft.
+
+The guard, not Claude, checks this: Warden's script is blocked (`APPROVAL_NOT_CONFIRMED`) unless both answers came
+from you, in this session, for this exact text, within the last 10 minutes. If the document changes in between, or you
+wait too long, Warden asks again with a new code.
 
 On a yes, Warden sets `approval_status: approved`, raises `version`, saves a hash of the text in `_bmad/custom/approval-state.json`, and commits the document and the state file together. You see who approved and when in that file and in the git log.
 
@@ -111,9 +118,9 @@ approver; Customer = the external client.
 | 1 | Brief v1 from client inputs | AI | Mary (`bmad-agent-analyst`, menu CB → `bmad-product-brief`) | Confidence score. |
 | 2 | Review Brief v1 | AI | Voss (`experion-brief-review`), runs on its own at the end of step 1 | Writes `review-report.md`. |
 | 3 | Corrections → Brief v2 | BA | You, in chat or your editor | An edit to an approved brief sets it back to draft. |
-| 4 | PO approves the Brief | PO | Warden (`agent-approval-grant`) | Two confirmations, version raised, hash recorded. |
+| 4 | PO approves the Brief | PO | Warden (`agent-approval-grant`) | Two typed confirmations (`approve <code>`, `read <code>`) checked by the hook, version raised, hash recorded. |
 | 5 | Client-facing Brief summary | AI | Not built yet (optional, later) | — |
-| 6-7 | Share the summary; customer acknowledges | BA/PO, Customer | Outside Claude | Not checked. The PRD needs only the internal approval (step 4). |
+| 6-7 | Share the summary; customer acknowledges | BA/PO, Customer | Outside Claude | Not checked. The PRD needs only the internal approval (step 4). Record the acknowledgement in `customer-ack.md` next to the brief (below). |
 | 8 | PRD (scope, features, NFRs) | AI | John (`bmad-agent-pm`, menu PRD → `bmad-prd`) | Sentry checks the brief first. Each feature gets an id `F-001`…, each NFR `NFR-001`… with "Applies to". |
 | 9 | Review the PRD | AI | `bmad-prd` Validate (writes `review-rubric.md`) | Runs at Finalize. |
 | 10 | Corrections → PRD v2 | BA | You | An edit to an approved PRD sets it back to draft. |
@@ -127,10 +134,43 @@ approver; Customer = the external client.
 | 18 | Approved FRDs to ADO as stories | BA/Tooling | Outside Claude. For development in BMAD: Sloane (`experion-story-slicer`) writes thin stories | Sentry checks the architecture and each FRD; every story carries `feature: F-<nnn>` and its FR ids. A script checks that every FR is in one story. The sync to ADO or Jira is outside Claude and not built yet. |
 | 19 | Hand-off to delivery | PO | — | The ready-for-dev gate blocks any story whose FRD is not approved or has open items. |
 
+**Customer acknowledgement (steps 6-7), optional.** Write it in a file next to the brief, not in the brief: the
+brief is approved, and any change to it makes the approval stale. Nothing checks this file; it is for the record.
+
+```markdown
+---
+customer_ack:
+  date: 2026-12-02
+  by: <name and role at the customer>
+  brief_version: 2
+  link: <the email or ticket where they acknowledged it>
+---
+```
+
+Save it as `customer-ack.md` in the brief's folder and commit it.
+
 **Change requests.** A change after approval goes back to the draft step (3, 10 or 16). Change the
 document in chat; the workflow sets it to draft and Sentry blocks the next step until Warden approves
 the new version. The old approval stays in `approval-state.json`, flagged `superseded`. Versions are
 never overwritten.
+
+**Change during a build (an approved FRD that stories are built from).** The PO decides whether the change goes in
+now or waits for a later story. If it goes in now:
+
+1. The BA asks Warden to **reopen** the FRD (do not just edit it), changes it with Fenn, and Iris reviews it again.
+2. From that moment the write gate blocks every source write for stories of that feature
+   (`GATE_READY_FRD_UNAPPROVED`). A developer in the middle of a build sees the block on the next code change.
+3. The PO approves the new FRD with Warden. If FR ids were added, moved or removed, Sloane updates the stories.
+4. The developer runs `bmad-build` again: the plan is written for the new FRD and **approved again** with Warden.
+   Code already written stays on its branch; the new plan says what to keep, change or remove.
+
+What is not checked (D6, `docs/plans/phase-3-review-followups.md`):
+
+- Code committed **before** the FRD was reopened can still be pushed. Pre-push checks the review record, not the FRD.
+  The reviewer must check that the story's FRD is approved and that the plan was approved after it.
+- An approved FRD that is **edited without a reopen** keeps `approval_status: approved` in its front matter. The gate
+  compares it with Warden's record, so the next code write is blocked (`GATE_READY_FRD_UNAPPROVED`, "edited after
+  approval"); `pre-commit` blocks the FRD itself (`COMMIT_APPROVAL_STALE`). Always reopen first.
 
 ## FRDs (steps 14-17)
 
@@ -154,6 +194,42 @@ never overwritten.
 - **Your own template.** Put a copy of the template at `_bmad/custom/templates/frd-template.md` and edit
   it. Fenn uses it instead of the built-in one and says so. Keep Section 12 a `- Q-<n>:` list: the gate
   counts only that format.
+
+## Architecture (architect)
+
+The architect writes the architecture after the PRD is approved and approves it with Warden. Then the architect
+writes and approves the tech-stack list. Technical stories and every new dependency depend on both.
+
+1. **Start.** Ask Winston (`bmad-agent-architect`), or run `bmad-architecture`. Sentry checks the PRD first: if the
+   PRD is not approved and unchanged, it stops here.
+2. **Write.** The workflow writes the architecture spine with `approval_status: draft` and a confidence score. At
+   Finalize it writes `review-report.md` next to the spine (with `architecture_version`), sets the spine to `review`,
+   and calls Warden (`doc_type` architecture).
+3. **Check before you answer Warden.** Read the spine itself, not only the report. A "no" on any line means: answer
+   Warden "no", fix it in chat, and let the workflow run the review again.
+
+   | Check | Yes / no |
+   |---|---|
+   | Every PRD feature (`F-001`…) has a home: a component, a service or a module. | |
+   | Every PRD NFR (`NFR-001`…) has an answer, for the features it applies to. | |
+   | Each technology is named, with the reason. Each new package will be on the tech-stack list. | |
+   | Data: where it is stored, what is personal or patient data, encryption in transit and at rest, who can read it. | |
+   | Access: how users sign in, and how each call checks that this user may use this resource. | |
+   | Each outside system: what is sent, and what happens when it is down. | |
+   | Setup work (project starter, tooling, CI) is listed. Sloane turns it into technical stories. | |
+   | The review report's findings are fixed, or the reason to keep them is written down. | |
+   | The confidence score and its reason make sense to you. | |
+
+4. **Approve.** The architect answers Warden's two questions. Warden records the hash; a later edit makes the
+   architecture `stale`.
+5. **Tech-stack list (optional, recommended).** Write `_bmad/custom/project/guard/tech-stack.toml` yourself (the agent
+   cannot: `DOC_GUARD_CONFIG`). It starts with a small `---` block with `status: draft`; under `[allowed]` it lists
+   package names for `npm` and `python`. Commit it, then approve it with Warden (`doc_type` tech-stack). The steps and
+   an example are in the [trial-run guide](trial-run.md), A4. From then on `pre-commit` blocks a new dependency that
+   is not on the list (`COMMIT_TECH_STACK_NOT_ALLOWED`), or any new dependency while the list is not approved
+   (`COMMIT_TECH_STACK_UNAPPROVED`).
+6. **Change later.** Ask Warden to reopen the architecture (or the list), change it, approve it again. Until then
+   technical stories are blocked (`GATE_READY_ARCH_UNAPPROVED`) and new dependencies are blocked at commit.
 
 ## Thin stories (step 18)
 
@@ -211,11 +287,11 @@ The diagram is in [architecture.md](../architecture.md).
 - Use `gate: generic` to skip a story that has open questions.
 - Copy FRD text (an acceptance criterion, a rule, a screen label) into a story. Point to the FR id instead.
 - Put real patient or customer data in a prompt, a story or an example. Use fake values.
-- Ask Claude to approve for you. Only Warden's two questions count.
+- Ask Claude to approve for you, or to type the code. Only your own typed answers count.
 - Say "proceed anyway" to a Sentry block.
 
 ## Limits to know
 
-- Warden's two questions are enforced by the skill text, not by a hook. A model that runs the approval script by itself is not stopped. The audit is the `APPROVED` event, the `approved_by` entry and git history.
+- Warden's answers are checked by the hooks in Claude Code only. In Copilot or Cursor nothing checks them. A script the agent writes, or `python -c`, that writes the approval file itself is not seen; the pre-commit hash check and the `APPROVED` event are the backstop.
 - Only the front matter of a document counts for `approval_status`. A "Status: Approved" row in the text is only text.
 - Free-text patient data (names, diagnoses in a sentence) is not seen by the prompt check.

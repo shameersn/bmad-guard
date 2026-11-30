@@ -1,6 +1,6 @@
 # 0010 — FRD is the requirement; stories are thin pointers
 
-- **Status:** Proposed (team to review the example, then decide)
+- **Status:** Proposed (team to review the example, then decide). Built and merged in PR #45 (2026-11-30) so the pilot can try it; it becomes Accepted only by team approval by PR.
 - **Date:** 2026-11-27
 - **Project:** Other (Experion, Guarded BMAD pilot)
 - **Deciders:** Shameer (architect), Manesh G, BA team; team approval by PR

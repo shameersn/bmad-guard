@@ -85,6 +85,7 @@ NO_ARGPARSE_SMOKE = {
     "bash_write_guard.py": None,  # library
     "content_scan.py": None,  # library (run through pre_tool_use.py)
     "review_record.py": (["--help"], ""),  # the hook reads the same arguments, so no argparse: --help exits 0
+    "approval_confirm.py": (["--help"], ""),  # Warden confirmations: a sub-command, no argparse; --help exits 0
     "document_text.py": None,  # library
     "pre_tool_use.py": (
         [],
@@ -192,7 +193,7 @@ def summary(checks: list[Check]) -> tuple[int, int]:
 def render_report(checks: list[Check], meta: dict[str, str]) -> str:
     passed, failed = summary(checks)
     lines = [
-        "# Phase 1 install test (T9)",
+        "# Install test",
         "",
         f"Result: **{'PASS' if not failed else 'FAIL'}**: {passed} passed, {failed} failed.",
         "",
@@ -230,7 +231,8 @@ class Runner:
         self.log = log
         self.checks: list[Check] = []
         # No collector, and no project dir from an outer Claude Code session: the hooks must use the sandbox.
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("BMAD_GUARD_", "CLAUDE_PROJECT_DIR"))}
+        # No Claude Code variables: the sandbox is a person's own terminal (Warden's ticket, approval_confirm.py).
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("BMAD_GUARD_", "CLAUDE"))}
         # A temp HOME, so no hook can read a real file under ~/.config/bmad-guard (ADR 0007). npm and uv keep their
         # real caches and settings (pinned when not set), or every run would download everything again.
         real_home = Path(self.env.get("HOME") or Path.home())

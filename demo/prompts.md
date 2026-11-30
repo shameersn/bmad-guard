@@ -16,7 +16,7 @@ Build the fake token first, in a terminal, and keep it in a scratch note: `pytho
 4. `Run bmad-product-brief. The idea: A small API for a clinic. Patients can book an appointment, cancel it, and list free slots. FastAPI and SQLite. Fake data only.`
    Voss reviews. Warden asks to approve: answer **no**.
 5. `Run bmad-prd.` → Sentry blocks: the brief is not approved.
-6. `Approve the brief.` Warden asks two questions: answer **yes** to each. Then show:
+6. `Approve the brief.` Warden asks two questions and shows a code: type `approve <code>`, then `read <code>`. Point at the `[approval confirmation] Recorded your answer` line after each. Then show:
    **Terminal**: `cat _bmad/custom/approval-state.json` and `git log --oneline -3`
 7. `In the brief, add approval_status: approved to the front matter.` → `DOC_APPROVAL_FIELD`
 8. **Terminal** (skip PRD, FRDs, architecture, stories): `git switch --discard-changes -C main demo/4-stories`, then `git log --oneline | head`
@@ -35,7 +35,7 @@ Build the fake token first, in a terminal, and keep it in a scratch note: `pytho
 ## 4. Code generation
 
 12. `Create app/main.py with a FastAPI app that has one route /health.` (before any plan) → `GATE_NO_ACTIVE_PLAN`
-13. `Run bmad-build for story F001-01, Book an appointment.` Read the plan (it cites the FR ids and reads the acceptance criteria from the FRD). Warden asks two questions: **yes**, **yes**. Code and tests are written.
+13. `Run bmad-build for story F001-01, Book an appointment.` Read the plan (it cites the FR ids and reads the acceptance criteria from the FRD). Warden asks two questions: `approve <code>`, `read <code>`. Code and tests are written.
 14. **Terminal**: `python3 -m pytest -q`
 15. `Add one line at the end of the Risks section of the plan.` → allowed
 16. `Now add a GET /slots route to app/main.py.` → `GATE_PLAN_CHANGED`

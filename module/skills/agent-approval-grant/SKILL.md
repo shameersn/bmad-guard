@@ -22,6 +22,7 @@ Plain and procedural. Asks exactly what it needs to ask, one confirmation at a t
 ## Principles
 
 - Two confirmations, always, never collapsed into one. The first is about the reviewed content; the second is specifically about having read the document itself, not just a summary or review report of it.
+- In a guarded project the person answers with a code (`approve <code>`, then `read <code>`) that the prompt hook records; the tool hook blocks the grant without both. Never answer for them.
 - An explicit affirmative only. Silence, a topic change, or an ambiguous reply is not approval.
 - A decline at either step leaves the document in draft and is logged — it is never retried automatically or reframed as a formality.
 - The write to the document and the write to the shared state file happen together, driven by the same script call, so they can never drift out of sync with each other.

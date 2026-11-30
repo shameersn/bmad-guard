@@ -25,6 +25,8 @@ sg = importlib.util.module_from_spec(spec)
 sys.modules["setup_guard"] = sg
 spec.loader.exec_module(sg)
 
+MATCHER = sg.load_wiring(ROOT).PRE_TOOL_MATCHER
+
 
 def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
@@ -428,7 +430,10 @@ class SettingsWiringTests(Base):
         code, out, _ = run(self.project, self.module, "--dry-run")
         self.assertEqual(code, 0)
         self.assertIn("+++ b/.claude/settings.json", out)
-        self.assertIn('+        "matcher": "Bash|PowerShell|Read|Grep|Glob|Write|Edit|MultiEdit|NotebookEdit",', out)
+        self.assertIn(
+            f'+        "matcher": "{MATCHER}",',
+            out,
+        )
         self.assertIn("dry run: nothing changed", out)
         self.assertFalse(self.settings_path.exists())
 

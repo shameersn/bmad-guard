@@ -32,6 +32,7 @@ Ask Claude to run `bmad-code-review`. The Guarded BMAD override adds these rules
 - List every changed file from `git diff` and compare it with the plan's "Impacted Modules & Files". A file outside the plan is a finding.
 - For a thin story (`requirements` in its front matter), review the code against the FRD, not against the story: the skill reads the acceptance criteria and key transactions of the story's FR ids from the FRD (`frd_parse.py`). Each finding names the FR id and the criterion number (for example FR-F001-02 criterion 3). A criterion with no code and no test is a finding. If the FRD cannot be read, the review says the FRD check was not done and lowers its confidence. A technical story has no FRD check: review it against the architecture section it names.
 - Score the review's own confidence (how complete this review was, not how good the code is).
+- **Check the FRD by hand** (pre-push does not): the story's FRD is approved in `_bmad/custom/approval-state.json` and not `superseded`, and the plan was approved after that FRD approval. If the FRD was reopened or approved again after the plan, the code was built on an old FRD: that is a CRITICAL finding (see "Change during a build" in the [BA / PM guide](ba-pm.md)).
 
 ### 3. The record
 
@@ -87,7 +88,7 @@ One review of a branch tip covers all earlier unpushed source commits of that br
 ## Limits to know
 
 - **The verdict is the reviewer's word.** The hook shows which session recorded which commit, not the quality of the review.
-- **Subagent session ids are not verified** ([hooks.md](../hooks.md), open check 7). If a subagent shares its parent's id, `pre-push` still blocks a self-review (the safe side). If it has its own id, a subagent could pass as a different session, and only `REVIEW_IN_SUBAGENT` stops it. Run the review in a fresh top-level session.
+- **A subagent shares its parent's session id** (checked in a live session on 2026-11-30, [hooks.md](../hooks.md), open check 7). So a review run by a subagent of the build session is blocked by `pre-push` (`PUSH_SAME_SESSION`), and the record call from any subagent is blocked by `REVIEW_IN_SUBAGENT`. Run the review in a fresh top-level session.
 - **Code written by hand, or before the write gate was on,** has no build session, so the push needs only a valid record.
 - **A record deleted in a later commit** is not seen by `pre-push`. `DOC_GUARD_RECORD` stops the agent from deleting it, not a person.
 - A first push to an empty remote checks every commit in the history.

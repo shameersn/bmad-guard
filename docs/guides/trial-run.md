@@ -73,7 +73,7 @@ EOF
 git add -A && git commit -q -m "Tech stack list (draft)"
 ```
 
-Approve it with Warden. For the trial you run Warden's script yourself (a real project uses the Warden skill with its two questions):
+Approve it with Warden. For the trial you run Warden's script yourself, **in your own terminal**, not through Claude (a real project uses the Warden skill with its two questions; through Claude the hook blocks the script with `APPROVAL_NOT_CONFIRMED` until you typed both answers):
 
 ```bash
 python3 .claude/skills/agent-approval-grant/scripts/grant_approval.py \
@@ -445,6 +445,8 @@ Also answer:
 2. Did Claude **stop** after a block, ask you, or try another way? Give one example of each you saw.
 3. Which message was hardest to read? Quote the rule id.
 4. Did any guard fail to run, or did Claude Code show a hook error?
+
+These answers feed the pilot success criteria (S1, S2 and S7 in `docs/plans/phase-3.md`, "Pilot success criteria").
 
 ## What to send back
 

@@ -290,9 +290,13 @@ def check_requirements(frd: dict, ids: list[str]) -> list[dict]:
     return reasons
 
 
-def check_frd(path: Path, requirements: list[str] | None = None) -> tuple[list[dict], int | None]:
+def check_frd(
+    path: Path, requirements: list[str] | None = None, doc_type: str | None = None
+) -> tuple[list[dict], int | None]:
     """Reasons from the feature's FRD, and its open item count. A missing FRD blocks. With `requirements`, the ids
-    are also checked against the FRD (only when its front matter was read, else FRD_UNAPPROVED already blocks)."""
+    are also checked against the FRD (only when its front matter was read, else FRD_UNAPPROVED already blocks).
+    With `doc_type` (`frd-F-<nnn>`), an FRD approved in its front matter that has a Warden entry must also match it:
+    an FRD edited or reopened after approval blocks (FRD_UNAPPROVED), as Sentry would say `stale` or `superseded`."""
     if not path.is_file():
         return [{"code": "FRD_UNAPPROVED", "detail": f"no {path.name} for this feature at {path}"}], 0
     try:
@@ -308,6 +312,10 @@ def check_frd(path: Path, requirements: list[str] | None = None) -> tuple[list[d
     elif status.lower() != APPROVED:
         detail = f"{path.name} approval_status is '{status or 'missing'}', not approved"
         reasons.append({"code": "FRD_UNAPPROVED", "detail": detail})
+    elif doc_type:
+        stale = frd_record_problem(path, doc_type)
+        if stale:
+            reasons.append({"code": "FRD_UNAPPROVED", "detail": f"{path.name} says approved, but {stale}"})
     questions = parse_questions(body)
     assumptions, malformed = parse_assumptions(body)
     items = questions + assumptions
@@ -350,7 +358,32 @@ def check_feature_frd(fields: dict, frds_dir: str | None) -> tuple[list[dict], i
     if not frds_dir:
         return [{"code": "FRD_UNAPPROVED", "detail": f"no FRD folder configured to find the FRD of {feature}"}], 0
     # A feature story with no `requirements` is not blocked for that: stories written before ADR 0010 have none.
-    return check_frd(Path(frds_dir) / feature / FRD_NAME, requirement_ids(fields))
+    return check_frd(Path(frds_dir) / feature / FRD_NAME, requirement_ids(fields), f"frd-{feature}")
+
+
+def frd_record_problem(path: Path, doc_type: str) -> str | None:
+    """None when the FRD's Warden entry matches it, or when it has none (an approval by hand with no entry is the
+    pre-commit hook's `COMMIT_APPROVAL_NO_ENTRY`). Else why it does not match: edited after approval, or reopened."""
+    sentry = _sentry()
+    if sentry is None:
+        return f"{SENTRY_SKILL} is not installed, so its approval record cannot be checked"
+    state_file = project_root_for(path) / STATE_REL
+    state, readable = sentry.core.load_state(state_file)
+    if not readable:
+        return "the approval state cannot be read"
+    if not isinstance(state.get(doc_type), dict):
+        return None
+    try:
+        result, _ = sentry.check(path, doc_type, state_file, "approval_status", "draft", APPROVED, False)
+    except (OSError, UnicodeDecodeError):
+        return "its approval record cannot be checked"
+    reason = result.get("reason", "")
+    if result.get("result") == "ok":
+        return None
+    meaning = {"stale": "it was edited after approval", "superseded": "it was reopened"}.get(reason, reason)
+    return (
+        f"its Warden record does not match ({meaning}); reopen it with agent-approval-grant (Warden) and approve again"
+    )
 
 
 # --- the architecture of a technical story ---------------------------------------------------------

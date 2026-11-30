@@ -52,6 +52,7 @@ GUARD = "bash-write-guard"
 WRITE_REDIRECTS = {">", ">>", ">|", "&>", "&>>", "<>", ">&"}
 FRAGMENTS = (  # for a target with a variable in it: the part of the path that gives it away
     (dg.STATE_FILE_NAME, "DOC_APPROVAL_STATE"),
+    (".bmad-guard/approvals", "DOC_APPROVAL_STATE"),
     ("_bmad-output/guard", "DOC_GUARD_RECORD"),
     ("_bmad/custom/project/guard", "DOC_GUARD_CONFIG"),
     (dg.GUARD_DIR_REL, "DOC_GUARD_SCRIPTS"),
@@ -195,6 +196,25 @@ def cd_folders(invocations: list[sp.Invocation], zones: dg.Zones) -> list[str]:
     return list(dict.fromkeys(folders))
 
 
+def glob_folder_codes(text: str, mode: str, zones: dg.Zones, folders: list[str]) -> list[str]:
+    """Reason codes for a target with a glob in a folder part (`.bmad-gu*/approvals/x.json`, `_bmad/custo?/a.json`).
+    Each part of the pattern is matched against each part of every protected place: a pattern that can reach into
+    one (or, for a delete, above one) counts, whether or not a file matches today. Over-cautious by design."""
+    codes: list[str] = []
+    for base in folders:
+        parts = [p for p in wp.fold(zones.expand(text, base)).lower().split(os.sep) if p]
+        if parts and fnmatch.fnmatchcase(dg.STATE_FILE_NAME, parts[-1]):
+            codes.append("DOC_APPROVAL_STATE")
+        for zone in zones.zones:
+            zparts = [p for p in zone.folder.split(os.sep) if p]
+            n = min(len(parts), len(zparts))
+            if (len(parts) >= len(zparts) or mode == "remove") and all(
+                fnmatch.fnmatchcase(z, g) for z, g in zip(zparts[:n], parts[:n], strict=True)
+            ):
+                codes.append(zone.code)
+    return list(dict.fromkeys(codes))
+
+
 def target_codes(
     word: sp.Word, mode: str, zones: dg.Zones, folders: list[str], files: list[str] | None = None
 ) -> list[str]:
@@ -207,7 +227,7 @@ def target_codes(
     if first >= 0:  # a glob: its file name may match the state file; its folder must be written out
         folder, pattern = wp.split_last(text[:first])
         if any(sep in text[first:] for sep in wp.seps()):
-            return []
+            return glob_folder_codes(text, mode, zones, folders)
         text, mode = folder + "/" if folder else ".", "write"  # the matches are files, not the folder
         if fnmatch.fnmatchcase(dg.STATE_FILE_NAME, (pattern + word.text[first:]).lower()) and any(
             zones.in_bmad(text, base) for base in folders

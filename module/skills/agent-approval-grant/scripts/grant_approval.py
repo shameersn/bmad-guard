@@ -19,6 +19,7 @@ reported in the output; the approval itself stands. Records a guard event (guard
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import sys
 from datetime import datetime, timezone
@@ -31,6 +32,39 @@ import approval_core as core  # noqa: E402 - sibling module, found through the l
 
 GUARD = "warden"
 HISTORY_LIMIT = 20
+MANIFEST_REL = "_bmad/custom/guard/manifest.json"  # the setup ran here: the project is guarded (ADR 0008)
+CONFIRM_SCRIPT = HERE.parents[1] / "tool-guard" / "scripts" / "approval_confirm.py"
+
+
+def confirmations():
+    """tool-guard's approval_confirm module, from the sibling skill folder, or None when it is not installed."""
+    if not CONFIRM_SCRIPT.is_file():
+        return None
+    if "approval_confirm" in sys.modules:
+        return sys.modules["approval_confirm"]
+    folder = str(CONFIRM_SCRIPT.parent)
+    if folder not in sys.path:
+        sys.path.append(folder)  # its own siblings (hook_common, shell_parse)
+    spec = importlib.util.spec_from_file_location("approval_confirm", CONFIRM_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["approval_confirm"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def ticket_refusal(doc_path: Path, doc_type: str, data: bytes) -> str | None:
+    """Inside Claude Code, in a guarded project, the tool-guard hook must have checked the person's two answers and
+    left a ticket for exactly these bytes (GUARD-3 review follow-up, item 3). None when the grant may go on: in a
+    person's own terminal, or in a project without the guard, no ticket is needed."""
+    root = core.project_root_for(doc_path)
+    if not (root / MANIFEST_REL).is_file():
+        return None
+    module = confirmations()
+    if module is None:
+        return "the tool-guard skill is missing, so the two answers cannot be checked"
+    if not module.in_claude_code():
+        return None
+    return module.use_ticket(root, doc_path, doc_type, data)
 
 
 def parse_time(value: str) -> datetime:
@@ -49,7 +83,7 @@ def commit(paths: list[Path], project_root: Path, message: str) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description="Warden: mark a document approved and record it.")
+    p = argparse.ArgumentParser(allow_abbrev=False, description="Warden: mark a document approved and record it.")
     p.add_argument("--doc-path", required=True, help="document to approve")
     p.add_argument("--doc-type", required=True, help="state-file key, e.g. brief, prd, architecture")
     p.add_argument("--state-file", required=True, help="shared approval-state.json")
@@ -83,7 +117,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {state_file} is not valid JSON; fix it before approving", file=sys.stderr)
         return 2
 
-    text = doc_path.read_text(encoding="utf-8")
+    data = doc_path.read_bytes()  # read once: the ticket check and the approval see the same bytes
+    refusal = ticket_refusal(doc_path, args.doc_type, data)
+    if refusal:
+        print(
+            f"error: not approved (APPROVAL_NO_TICKET): {refusal}. Ask again with agent-approval-grant (Warden).",
+            file=sys.stderr,
+        )
+        return 3
+    text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")  # as read_text() reads it
     try:
         new_text = core.set_status(text, args.status_field, args.approved_value, args.create_status_field)
         new_text, new_version = core.bump_version(new_text)

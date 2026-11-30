@@ -43,12 +43,12 @@ A blocked prompt is not sent to the model. Claude Code still shows `Original pro
 
 ### 1. Start from a ready story
 
-The story must be ready for development, or the write gate blocks (`GATE_READY_*`). The BA owns this: no open question, no open assumption, a who-and-when on every answer, confidence 80 or more, an epic summary. A story built from a PRD feature has `feature: F-<nnn>` in its front matter; that feature's FRD (`_bmad-output/planning-artifacts/frds/F-<nnn>/frd.md`) must also be approved and have nothing open, or the gate blocks with `GATE_READY_FRD_UNAPPROVED` or `GATE_READY_FRD_OPEN_ITEMS` and `bmad-build` stops at Sentry. Never remove `feature` to get past it. A story from Sloane is **thin**: it has `requirements: [FR-F001-02]` (the FR ids it delivers) and no acceptance criteria. If an id is not in the FRD, the gate blocks with `GATE_READY_STORY_FR_UNKNOWN` (or `GATE_READY_STORY_FR_OTHER_FEATURE` for another feature's id): ask the BA to fix the story with Sloane or the FRD with Fenn. A setup story from the architecture has `gate: technical` and needs the architecture approved and unchanged (`GATE_READY_ARCH_UNAPPROVED`). See the [BA / PM guide](ba-pm.md). If you get `GATE_READY_OPEN_QUESTIONS`, ask the BA. Do not edit the story's questions yourself to pass the gate.
+The story must be ready for development, or the write gate blocks (`GATE_READY_*`). The BA owns this: no open question, no open assumption, a who-and-when on every answer, confidence 80 or more, an epic summary. A story built from a PRD feature has `feature: F-<nnn>` in its front matter; that feature's FRD (`_bmad-output/planning-artifacts/frds/F-<nnn>/frd.md`) must also be approved (and unchanged since Warden approved it) and have nothing open, or the gate blocks with `GATE_READY_FRD_UNAPPROVED` or `GATE_READY_FRD_OPEN_ITEMS` and `bmad-build` stops at Sentry. Never remove `feature` to get past it. A story from Sloane is **thin**: it has `requirements: [FR-F001-02]` (the FR ids it delivers) and no acceptance criteria. If an id is not in the FRD, the gate blocks with `GATE_READY_STORY_FR_UNKNOWN` (or `GATE_READY_STORY_FR_OTHER_FEATURE` for another feature's id): ask the BA to fix the story with Sloane or the FRD with Fenn. A setup story from the architecture has `gate: technical` and needs the architecture approved and unchanged (`GATE_READY_ARCH_UNAPPROVED`). See the [BA / PM guide](ba-pm.md). If you get `GATE_READY_OPEN_QUESTIONS`, ask the BA. Do not edit the story's questions yourself to pass the gate.
 
 ### 2. Plan, then approve
 
 1. Run `bmad-build` on the story. It writes the plan: `_bmad-output/implementation-artifacts/spec-<slug>.md`. For a thin story, the plan reads the acceptance criteria from the FRD by FR id (the same `frd_parse.py` reading the gate uses) and names the FR ids in its Scope Summary. If it cannot read them, it stops and shows why. A technical story takes its criteria from the architecture section it names.
-2. Read the **whole plan**. Warden asks two separate questions: do you approve it, and have you read the plan itself. Answer each one on its own. "Looks good" once does not count for both.
+2. Read the **whole plan**. Warden asks two separate questions: do you approve it, and have you read the plan itself. Answer each one on its own by typing the answer Warden shows: `approve <code>`, then `read <code>`. "Looks good" does not count. The hook blocks the approval (`APPROVAL_NOT_CONFIRMED`) unless both answers are yours, from this session, for the plan as it is now.
 3. After approval `bmad-build` sets the plan to `ready-for-dev`. When coding starts (BMAD step 3) the plan becomes `in-progress`, and `bmad-build` runs the write gate check before the first code change. You can run it yourself:
 
    ```bash
@@ -102,6 +102,18 @@ Details and the other `COMMIT_*` ids: `module/hooks/README.md`.
 
 Ask a colleague to review in a **fresh session**. They commit a review record on its own. Then you push. `pre-push` blocks with a `PUSH_*` id if the review is missing, too old, from the build session, or not `pass`. See the [reviewer guide](reviewer.md).
 
+After the push, Guarded BMAD stops. The pull request, the merge and the release follow your project's normal process;
+the tech lead (or release manager) approves them. Nothing in Guarded BMAD blocks or approves a release.
+
+### 7. When the FRD changes during your build
+
+The PO decides whether a change to the FRD goes in now. If it does, the BA reopens the FRD with Warden. Your next
+code change is then blocked with `GATE_READY_FRD_UNAPPROVED`. Stop and wait for the new approval. Then run
+`bmad-build` again: it writes a new plan from the new FRD, and you approve that plan again with Warden. Code you
+already wrote stays on your branch; the new plan says what to keep, change or remove. Do not push code built on the
+old FRD as if nothing changed: the reviewer checks it (the full rule is in the [BA / PM guide](ba-pm.md), "Change
+during a build").
+
 ## Sensitive paths and destructive commands
 
 Blocked for the agent (rule ids in `guard-rules.md`):
@@ -130,3 +142,7 @@ If a command is safe and blocked, run it yourself in your terminal, or add a scr
 - Your own global `~/.claude` settings (deny or ask rules, your own hooks) can block before the project guard runs. Then you see a Claude Code permission message, not a rule id. To check the guard alone, run `claude --setting-sources project,local`.
 - Free-text PHI (names, diagnoses in a sentence) is not seen.
 - A person can skip a local hook. The design accepts this (ADR 0002), and the pilot rules forbid it.
+- Pre-push does not check the story's FRD. Code committed before the FRD was reopened can be pushed; the reviewer
+  catches it.
+- Copilot and Cursor get the git hooks only: no prompt check, no command or path guards, no write gate. See the box at
+  the top of the [guides README](README.md).

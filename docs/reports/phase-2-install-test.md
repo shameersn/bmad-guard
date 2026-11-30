@@ -1,4 +1,4 @@
-# Phase 1 install test (T9)
+# Phase 2 install test
 
 Result: **PASS**: 145 passed, 0 failed.
 

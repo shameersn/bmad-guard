@@ -94,7 +94,7 @@ In Claude Code, ask for each action. A block shows a rule id.
 
 Do the BA path of the [BA and PM guide](ba-pm.md): brief, then PRD, with Warden and Sentry.
 
-1. Write the product brief. Approve it with `agent-approval-grant` (Warden). Answer both confirmations.
+1. Write the product brief. Approve it with `agent-approval-grant` (Warden). Answer both confirmations by typing the code Warden shows (`approve <code>`, then `read <code>`); check the `[approval confirmation]` line after each.
 2. Start the PRD. `agent-approval-gate-check` (Sentry) must allow it.
 3. Edit the approved brief. The next gate check must block (`stale` or the hash changed).
 4. Reopen the brief, approve again, and the gate allows.

@@ -424,6 +424,39 @@ class FrdTests(Base):
         self.frd.write_text(FRD.replace("approval_status: approved\n", ""))
         self.assertIn("missing", self.blocked_with("FRD_UNAPPROVED")["reasons"][0]["detail"])
 
+    def record_frd(self, superseded: bool = False) -> None:
+        """A Warden entry for the FRD as it is now (doc_type frd-F-001), the way grant_approval.py writes it."""
+        spec = importlib.util.spec_from_file_location(
+            "approval_core_for_tests", ROOT / "module/skills/agent-approval-gate-check/scripts/approval_core.py"
+        )
+        core = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(core)
+        entry = {
+            "doc_path": "frds/F-001/frd.md",
+            "approved_hash": core.content_hash(self.frd.read_text(), "full"),
+            "hash_mode": "full",
+            "superseded": superseded,
+        }
+        (self.project / "_bmad/custom/approval-state.json").write_text(json.dumps({"frd-F-001": entry}))
+
+    def test_an_frd_that_matches_its_warden_record_is_allowed(self):
+        self.record_frd()
+        self.assertEqual(self.gate()["result"], "allow")
+
+    def test_an_frd_edited_after_its_warden_approval_blocks(self):
+        # Review follow-up (2026-11-30): the front matter still says approved, the text changed.
+        self.record_frd()
+        self.edit_frd("Which roles can export?", "Which roles can export, and when?")
+        detail = self.blocked_with("FRD_UNAPPROVED")["reasons"][0]["detail"]
+        self.assertIn("edited after approval", detail)
+
+    def test_a_reopened_frd_blocks_even_if_the_front_matter_says_approved(self):
+        self.record_frd(superseded=True)
+        self.assertIn("reopened", self.blocked_with("FRD_UNAPPROVED")["reasons"][0]["detail"])
+
+    def test_an_frd_with_no_warden_entry_keeps_the_front_matter_rule(self):
+        self.assertEqual(self.gate()["result"], "allow")  # pre-commit's COMMIT_APPROVAL_NO_ENTRY covers it
+
     def test_broken_frd_frontmatter_blocks(self):
         self.frd.write_text("---\napproval_status: approved\n# no closing line\n")
         self.blocked_with("FRD_UNAPPROVED")
