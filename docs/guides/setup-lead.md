@@ -30,11 +30,14 @@
 |---|---|---|
 | Python 3.10 or newer, as `python3` | `python3 --version` | The macOS system Python (3.9) is too old. |
 | git | `git --version` | |
-| Node.js with `npx` | `npx --version` | Only to install BMAD (step 4). |
+| Node.js (LTS) with `npx` | `npx --version` | Only to install BMAD (step 4). Get it from <https://nodejs.org>. |
 | Claude Code 2.1.295 or newer, signed in | `claude --version` | |
 | `uv` (recommended) | `uv --version` | BMAD skills use it. |
-| Read access to the bmad-guard repo | Ask Shameer | |
+| Read access to the bmad-guard repo | Ask the bmad-guard maintainer | |
 | Your developer id, key and collector URL | From IT | Only for step 9. You can do steps 2 to 8 without them. |
+
+Something missing? How to install Git, Python, Claude Code and `uv`, and the accounts you need: "Prerequisites" in
+the [first-time setup guide](setup-ba.md).
 
 On Windows: use Git Bash for every command, and read "Windows" in the [install guide](install.md) first. Windows is
 **not yet tested on a real machine**. A Mac or Linux machine is the safe choice for the lead.
@@ -51,7 +54,7 @@ git clone git@github.com:shameersn/bmad-guard.git ~/tools/bmad-guard
 cd ~/tools/bmad-guard && git checkout <pilot tag>
 ```
 
-- `<pilot tag>` is the version Shameer announces, for example `pilot-1`. Do not use `main`.
+- `<pilot tag>` is the version the bmad-guard maintainer announces, for example `pilot-1`. Do not use `main`.
 - Use `git clone`, not a ZIP. The setup reads its version from git.
 
 ## Step 3. Prepare the project
@@ -78,11 +81,11 @@ cd <your project> && git status
   ```
 
 - Does the project already use **Husky** or another git hooks tool? Run `git config core.hooksPath`. If it prints
-  anything, **stop and ask Shameer** before you go on. Setup would need to replace it.
+  anything, **stop and ask the bmad-guard maintainer** before you go on. Setup would need to replace it.
 
 ## Step 4. Install BMAD (skip if the project has BMAD 6.12.4)
 
-The guards are tested only with BMAD **6.12.4**. If the project has another BMAD version, stop and ask Shameer.
+The guards are tested only with BMAD **6.12.4**. If the project has another BMAD version, stop and ask the bmad-guard maintainer.
 
 ```bash
 npx -y bmad-method@6.12.4 install --directory . --modules bmm --tools claude-code,github-copilot --user-name "<your name>" --yes
@@ -202,14 +205,31 @@ Send each person this (fill in the brackets). **Do not** include any key: IT sen
 
 > We now use bmad-guard on `<project name>`.
 > 1. Ask IT for your developer id and key (if you do not have them yet).
-> 2. Follow the BA first-time setup guide: `docs/guides/setup-ba.md` in the bmad-guard repo.
+> 2. Follow the first-time setup guide: `docs/guides/setup-ba.md` in the bmad-guard repo. It is for everyone,
+>    developers too.
 > 3. Project repo: `<repo URL>`. bmad-guard version: `<pilot tag>`.
+> 4. **Do not start any work in the project until steps 1 to 7 of that guide are done**, and Claude starts with no
+>    `[tool-guard]` warning.
+
+### Why "setup before work" matters
+
+Nothing **forces** a person to run setup before they work. This is what happens if they skip it:
+
+| Part | Without the person's setup |
+|---|---|
+| Claude Code guards (prompt check, command, path and document guards, write gate) | **Work.** They come with the repo you committed. |
+| Git hooks (`pre-commit`, `pre-push`: secrets, approvals, review before push) | **Do not run.** `core.hooksPath` is local to each clone, so commits and pushes are not checked. |
+| Events to the dashboard | **Queue on the laptop only.** Nothing reaches the collector until the person adds their key. |
+| Warning | Claude shows a `[tool-guard] ... SETUP_INCOMPLETE` warning at every session start. It never blocks. |
+
+So the rule is a team rule: **setup first, then work.** The `SETUP_INCOMPLETE` warning helps you spot anyone who
+skipped it. Events queued before the key is added are sent later, so nothing is lost.
 
 ---
 
 ## Later: when bmad-guard has a new version
 
-Shameer announces a new tag. Then, on a branch:
+The bmad-guard maintainer announces a new tag. Then, on a branch:
 
 ```bash
 cd ~/tools/bmad-guard && git fetch --tags && git checkout <new pilot tag>

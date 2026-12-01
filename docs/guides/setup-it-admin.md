@@ -34,7 +34,7 @@ You have three jobs:
 | **Developer id** | A short name for one person, for example `asha.k`. It shows in the dashboards. |
 | **Key** | A secret password for that one person. It is shown **once**, when you create it. |
 | **Collector URL** | The address laptops send to, for example `https://guard-events.example.com`. No path at the end. |
-| **Project name** | A label the lead sets inside each project. **You do not create it**, and it does not need to match anything here. |
+| **Project name** | A label the Architect/lead sets inside each project. **You do not create it**, and it does not need to match anything here. |
 
 **One key per person.** Never give one key to a whole team. With a shared key every event shows the same person, and you
 cannot block one person without blocking everyone.
@@ -50,7 +50,7 @@ cannot block one person without blocking everyone.
 | Docker with Compose v2.20 or newer | `docker compose version` |
 | Python 3.10 or newer | `python3 --version` |
 | git | `git --version` |
-| Read access to the bmad-guard repo | Ask Shameer |
+| Read access to the bmad-guard repo | Ask the Architect/lead |
 | A place in the company password manager | For the stack passwords and the key list |
 
 ### A2. Get the code on the server
@@ -63,7 +63,7 @@ git clone git@github.com:shameersn/bmad-guard.git ~/bmad-guard
 cd ~/bmad-guard && git checkout <pilot tag>
 ```
 
-- `<pilot tag>` is the version Shameer announces, for example `pilot-1`. Do not use `main`.
+- `<pilot tag>` is the version the Architect/lead gives you, for example `pilot-1`. Do not use `main`.
 
 ### A3. Create the stack passwords
 
@@ -96,19 +96,78 @@ python3 run_live_tests.py
 ```
 
 - All tests must pass. The test makes two fake users and removes them at the end.
-- If a test fails, stop. Send the output to Shameer.
+- If a test fails, stop. Send the output to the Architect/lead.
 
-### A6. Make it reachable from laptops
+### A6. Give the collector an address the team can reach
 
-**Read this carefully.** The stack binds every port to `127.0.0.1`. As it is, only the same machine can send to it.
+**Read this carefully.** The stack binds every port to `127.0.0.1`. As it is, only the server itself can send to it.
+After deployment you must give the team **one address**: a **domain / subdomain** (recommended) or the server's
+**public IP**. That address becomes the **collector URL** you send to every person in Part B.
 
-| Setup | What to do |
-|---|---|
-| **Pilot on one machine** | Nothing. The collector URL is `http://127.0.0.1:4318`. Only people on this machine can send. |
-| **Team (shared server)** | Put an HTTPS proxy or load balancer in front of port 4318. Reachable from the company VPN only. **No public IP.** Follow the [hosting plan](../../deploy/collector/HOSTING.md). This plan is **written but not built yet**. |
+**Rules for both options:**
 
-- Laptops refuse a plain `http://` URL unless it is `127.0.0.1` or `localhost`. A team collector **must** use `https://`.
-- Write down the final **collector URL**. You give it to every person in Part B.
+- The address **must use HTTPS**. Laptops refuse a plain `http://` URL (`endpoint must use https`), unless it is
+  `127.0.0.1` or `localhost`.
+- The certificate must be trusted by a normal laptop (a public CA such as Let's Encrypt, or your company CA that IT
+  installs on every laptop). The sender checks the certificate. A self-signed certificate is refused.
+- Put an HTTPS **reverse proxy** on the server (Caddy, nginx with certbot, or a cloud load balancer). It listens on
+  port **443** and forwards to `127.0.0.1:4318`. Do **not** change the `127.0.0.1` bindings in `stack.yml`.
+- Open port **443 only** in the firewall. Never open `4318`, `8123` (ClickHouse) or `3000` (Grafana) to the network.
+- If you can, allow 443 only from the office or VPN IP ranges. With an open port, the only protection is each
+  person's key. The [hosting plan](../../deploy/collector/HOSTING.md) prefers VPN only.
+
+#### Option 1: domain or subdomain (recommended)
+
+1. In DNS, add an `A` record, for example `guard-events.<company domain>`, pointing to the server's public IP.
+2. Install the reverse proxy. Example for Caddy (it gets a free Let's Encrypt certificate by itself). File
+   `/etc/caddy/Caddyfile`:
+
+   ```text
+   guard-events.example.com {
+       reverse_proxy 127.0.0.1:4318
+   }
+   ```
+
+   This example is not tested in this repo. nginx or a cloud load balancer work the same way: HTTPS on 443, forward to
+   `127.0.0.1:4318`.
+
+3. Open port 443 (and port 80 if Caddy or certbot needs it to get the certificate).
+4. **Collector URL:** `https://guard-events.example.com` (no path, no port).
+
+#### Option 2: public IP only (no domain)
+
+Use this only if you cannot get a domain name.
+
+1. You still need HTTPS on the IP address, with a certificate a laptop trusts. Many certificate providers do not issue
+   certificates for a bare IP. Your company CA can, if IT installs it on every laptop.
+2. Set up the reverse proxy as in Option 1, with that certificate.
+3. **Collector URL:** `https://<public IP>` (no path, no port).
+
+I'm not sure how hard Option 2 is for your provider. If you get stuck on the certificate, use Option 1.
+
+#### Check the address from a laptop
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST https://<your address>/v1/logs
+```
+
+- `401` means the address works: it reached the collector, which wants a key. Good.
+- A certificate error, a timeout, `502` or `000` means it does not work yet. Check DNS, the proxy, the firewall and the
+  certificate.
+
+#### Pilot on one machine only
+
+No proxy needed. The collector URL is `http://127.0.0.1:4318`. Only people working on that same machine can send.
+
+#### Grafana stays private
+
+Do not publish Grafana. Open it through an SSH tunnel from your laptop, then go to <http://127.0.0.1:3000>:
+
+```bash
+ssh -L 3000:127.0.0.1:3000 <you>@<server>
+```
+
+Write down the final **collector URL**. You send it to every person in Part B.
 
 ### A7. Turn on backups
 
@@ -132,10 +191,13 @@ Run every command in this part from `~/bmad-guard/deploy/collector`.
 
 ### B1. Pick the developer id
 
-- Lower-case letters, digits, `.`, `_` or `-`. 2 to 64 characters. No spaces. No `@`.
-- Use one pattern for everyone, for example `firstname.l` (`asha.k`).
-- Do not use the email address.
+- Lower-case letters, digits, `.`, `_` or `-`. 2 to 64 characters. No spaces. **No `@`.**
+- Use one pattern for everyone. Two good choices:
+  - `firstname.l`, for example `asha.k`
+  - the **part of the org email before the `@`**, for example `asha.k@company.com` → `asha.k`
+- The full email address does not work: `keys.py` refuses the `@`.
 - One id per person. The same id works for all projects.
+- The id shows in the dashboards, so everyone with Grafana access can see who did what.
 
 ### B2. Create the key
 
@@ -273,4 +335,4 @@ with the full test list in [managed-settings-rollout.md](../managed-settings-rol
 | `endpoint must use https` on a laptop | The URL starts with `http://` and is not localhost | Give an `https://` URL (A6). |
 | You changed a password in `secrets.local.ini` and now things fail | The database keeps the old password | See the [collector README](../../deploy/collector/README.md), "Start". |
 
-Anything else: send the output (never a key or password) to Shameer.
+Anything else: send the output (never a key or password) to the Architect/lead.
