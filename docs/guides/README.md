@@ -4,6 +4,9 @@ Guides for the people who use Guarded BMAD in the pilot (GUARD-3, T0). Start wit
 
 | Document | For | What |
 |---|---|---|
+| [setup-it-admin.md](setup-it-admin.md) | IT admins, DevOps | Start the collector, create, rotate and remove each person's key, share it safely, optional managed settings. |
+| [setup-lead.md](setup-lead.md) | The lead or architect | Add bmad-guard to a new or existing project once: setup, project name, HIPAA setting, commit, tell the team. |
+| [setup-ba.md](setup-ba.md) | BAs and everyone who joins a set-up project | First-time setup in plain steps: check the computer, clone, run setup, connect to the dashboard, start Claude. |
 | [install.md](install.md) | Everyone | Prerequisites, setup script, what it changes, HIPAA setting, how to read a block message, rollback by hand, FAQ. |
 | [developer.md](developer.md) | Developers | Plan, approval, write gate, build record, pre-commit, sensitive paths, destructive commands. |
 | [ba-pm.md](ba-pm.md) | BAs, PMs, POs, architects | The BA workflow step by step (who and which agent), FRDs per PRD feature, Warden approvals, the Sentry check, open questions, the ready-for-dev format. |
